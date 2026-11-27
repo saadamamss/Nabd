@@ -78,7 +78,9 @@ public sealed class OfflineWatchdog(
                         Interlocked.Increment(ref _onlineRestorations);
                     }
 
-                    writes.Add(new StateWrite(rule.RuleId, "normal", null, now, Fired: false));
+                    writes.Add(new StateWrite(
+                        rule.RuleId, "normal", null, now, Fired: false,
+                        ExpectedVersion: candidate.StateVersion));
                     continue;
                 }
 
@@ -87,7 +89,9 @@ public sealed class OfflineWatchdog(
 
                 await bus.PublishAsync(new OfflineDetected(rule, lastSeen, now), ct);
                 Interlocked.Increment(ref _offlineDetections);
-                writes.Add(new StateWrite(rule.RuleId, "violating", lastSeen, now, Fired: true));
+                writes.Add(new StateWrite(
+                    rule.RuleId, "violating", lastSeen, now, Fired: true,
+                    ExpectedVersion: candidate.StateVersion));
             }
 
             if (writes.Count > 0) await PersistAsync(writes, ct);
@@ -113,7 +117,7 @@ public sealed class OfflineWatchdog(
         await using var cmd = new NpgsqlCommand("""
             SELECT tenant_id, device_id, rule_id, severity, cooldown_minutes,
                    duration_seconds, offline_after_minutes, last_seen_at,
-                   state_last_state, violating_since, fired
+                   state_last_state, violating_since, fired, state_version
             FROM rules.offline_watchdog_candidates()
             """, conn);
 
@@ -139,7 +143,8 @@ public sealed class OfflineWatchdog(
                 LastSeenAtUtc: reader.GetFieldValue<DateTimeOffset>(7),
                 StateLast: reader.IsDBNull(8) ? null : reader.GetString(8),
                 ViolatingSince: reader.IsDBNull(9) ? null : reader.GetFieldValue<DateTimeOffset>(9),
-                Fired: reader.GetBoolean(10)));
+                Fired: reader.GetBoolean(10),
+                StateVersion: reader.GetInt64(11)));
         }
         return list;
     }
@@ -149,8 +154,14 @@ public sealed class OfflineWatchdog(
         await using var conn = await db.OpenPreAuthConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
 
+        var persisted = 0;
         foreach (var write in writes)
         {
+            // P4 spec 13: the write is CONDITIONAL on the version this tick read.
+            // The publish above runs Alerting synchronously, and a manual resolve (or
+            // a suppressed re-arm) bumps the version while we are inside it. Writing
+            // anyway would erase the human's reset and latch the rule for good — the
+            // 03:19:21 defect. A skipped row is not a failure: the next tick re-reads.
             await using var cmd = new NpgsqlCommand("""
                 INSERT INTO rules.rule_eval_state
                     (rule_id, last_state, violating_since, last_evaluated_at, fired)
@@ -160,6 +171,7 @@ public sealed class OfflineWatchdog(
                     violating_since = EXCLUDED.violating_since,
                     last_evaluated_at = EXCLUDED.last_evaluated_at,
                     fired = EXCLUDED.fired
+                WHERE rules.rule_eval_state.state_version = @v
                 """, conn, tx);
             cmd.Parameters.AddWithValue("r", write.RuleId);
             cmd.Parameters.AddWithValue("ls", write.LastState);
@@ -167,11 +179,12 @@ public sealed class OfflineWatchdog(
                 write.ViolatingSince is { } since ? (object)since.UtcDateTime : DBNull.Value);
             cmd.Parameters.AddWithValue("le", write.LastEvaluatedAt.UtcDateTime);
             cmd.Parameters.AddWithValue("f", write.Fired);
-            await cmd.ExecuteNonQueryAsync(ct);
+            cmd.Parameters.AddWithValue("v", write.ExpectedVersion);
+            persisted += await cmd.ExecuteNonQueryAsync(ct);
         }
 
         await tx.CommitAsync(ct);
-        Interlocked.Add(ref _stateWrites, writes.Count);
+        Interlocked.Add(ref _stateWrites, persisted);
     }
 
     /// <summary>
@@ -186,7 +199,8 @@ public sealed class OfflineWatchdog(
         DateTimeOffset LastSeenAtUtc,
         string? StateLast,
         DateTimeOffset? ViolatingSince,
-        bool Fired)
+        bool Fired,
+        long StateVersion)
     {
         public bool Offline => StateLast == "violating";
     }
@@ -196,5 +210,6 @@ public sealed class OfflineWatchdog(
         string LastState,
         DateTimeOffset? ViolatingSince,
         DateTimeOffset LastEvaluatedAt,
-        bool Fired);
+        bool Fired,
+        long ExpectedVersion);
 }

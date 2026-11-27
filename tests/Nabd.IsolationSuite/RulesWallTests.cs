@@ -128,9 +128,11 @@ public sealed class RulesWallTests(PostgresFixture pg) : IClassFixture<PostgresF
             // 0025 (spec 07) added the offline window — the wall test sees the real shape
             "offline_after_minutes"], columns["rules"]);
         Assert.Equal(
-            // 0024 added `fired` (the episode's durable memory) — the wall test must
-            // see the real shape, so the amendment is recorded here deliberately.
-            ["rule_id", "last_state", "violating_since", "last_evaluated_at", "fired"], columns["rule_eval_state"]);
+            // 0024 added `fired` (the episode's durable memory); 0032 added
+            // `state_version` (the publish-before-persist guard the re-arm needs) —
+            // the wall test must see the real shape, so each amendment is recorded here.
+            ["rule_id", "last_state", "violating_since", "last_evaluated_at", "fired", "state_version"],
+            columns["rule_eval_state"]);
     }
 
     // ---- fact 2 — the RLS wall: fail-shut, cross-tenant invisible ------------
@@ -398,10 +400,10 @@ public sealed class RulesWallTests(PostgresFixture pg) : IClassFixture<PostgresF
                      {
                          "tenant_id", "device_id", "rule_id", "severity", "cooldown_minutes",
                          "duration_seconds", "offline_after_minutes", "last_seen_at",
-                         "state_last_state", "violating_since", "fired",
+                         "state_last_state", "violating_since", "fired", "state_version",
                      })
                 Assert.Contains(column, declared);
-            Assert.Equal(11, declared.Count(c => c == ',') + 1);   // no silent widening
+            Assert.Equal(12, declared.Count(c => c == ',') + 1);   // no silent widening
 
             // least privilege: EXECUTE for nabd_app and the function's owner ONLY —
             // PUBLIC (the default every new function inherits) must have been revoked
