@@ -2,6 +2,8 @@ using Nabd.Alerting;
 using Nabd.Notifications;
 using Nabd.ProcessingHost;
 using Nabd.Rules;
+using Nabd.TelemetryStore;
+using Nabd.TelemetryStore.Contracts;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -12,6 +14,12 @@ builder.Services.AddP4Vertical();
 
 // The broker ear (MQTT) — deliberately outside the vertical: the E2E never dials EMQX.
 builder.Services.AddHostedService<ProcessingWorker>();
+
+// P4 spec 13 S3: the outbox's ear for the HTTP path — outside the vertical for the
+// same reason as the broker ear. It publishes the SAME CommittedBatch into the SAME
+// engine, drained only after the publish returns (D13-3).
+builder.Services.AddSingleton<IRulesOutbox, PostgresRulesOutbox>();
+builder.Services.AddHostedService<RulesOutboxWorker>();
 
 // P4 spec 09: the Telegram channel — config/token, link service, bot ear, delivery lane.
 builder.Services.AddSingleton<TelegramChannelConfig>();

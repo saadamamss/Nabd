@@ -492,8 +492,54 @@ public sealed class AlertLifecycleTests(PostgresFixture pg) : IClassFixture<Post
         Assert.Equal(tenant.AdminUser.UserId, events[2].Actor!.Value);
     }
 
-    // ---- fact 10 — the doors' negative laws: 404-hide, 422-not-500 ------------
+    // ---- fact 9b — a threshold resolve never touches the engine's state ---------
 
+    [Fact]
+    public async Task resolving_a_threshold_alert_never_touches_the_engine_state()
+    {
+        var tenant = await RegisterAsync("thstate");
+        var (_, device, rule) = await FreshAsync(tenant, "thstate");
+        var (service, _, rec) = Rig();
+
+        await rec.Bus.PublishAsync(Crossing(rule, device, T0, 10.0));
+        var alert = Assert.Single((await service.ListAsync(Admin(tenant), new AlertFilter())).Value);
+
+        // the engine's row as a live crossing leaves it (violating + fired)
+        await using (var conn = await pg.Owner.OpenConnectionAsync())
+        {
+            await using var ins = new NpgsqlCommand("""
+                INSERT INTO rules.rule_eval_state
+                    (rule_id, last_state, violating_since, last_evaluated_at, fired)
+                VALUES (@r, 'violating', @t, @t, true)
+                ON CONFLICT (rule_id) DO UPDATE SET
+                    last_state = 'violating', violating_since = EXCLUDED.violating_since,
+                    last_evaluated_at = EXCLUDED.last_evaluated_at, fired = true
+                """, conn);
+            ins.Parameters.AddWithValue("r", rule.RuleId);
+            ins.Parameters.AddWithValue("t", T0.UtcDateTime);
+            await ins.ExecuteNonQueryAsync();
+        }
+
+        var resolved = await service.ResolveAsync(Admin(tenant), alert.AlertId, null);
+        Assert.True(resolved.IsSuccess, resolved.Error);
+
+        // byte-identical: a live crossing must not be told "normal"
+        await using var sel = await pg.Owner.OpenConnectionAsync();
+        await using var cmd = new NpgsqlCommand("""
+            SELECT last_state, violating_since, fired FROM rules.rule_eval_state WHERE rule_id = @r;
+            """, sel);
+        cmd.Parameters.AddWithValue("r", rule.RuleId);
+        await using var reader = await cmd.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal("violating", reader.GetString(0));
+        Assert.Equal(T0, reader.GetFieldValue<DateTimeOffset>(1));
+        Assert.True(reader.GetBoolean(2));
+
+        var events = await EventsAsync(alert.AlertId);
+        Assert.Equal(["opened", "resolved"], events.Select(e => e.Event).ToArray());
+    }
+
+    // ---- fact 10 — the doors' negative laws: 404-hide, 422-not-500 ------------
     [Fact]
     public async Task unknown_ids_are_not_found_and_bad_filters_are_refused()
     {

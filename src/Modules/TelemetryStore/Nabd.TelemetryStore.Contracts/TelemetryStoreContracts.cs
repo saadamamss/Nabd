@@ -112,3 +112,32 @@ public sealed record CommittedReading(
 
 public sealed record CommittedBatch(
     Guid TenantId, Guid DeviceId, IReadOnlyList<CommittedReading> Readings);
+
+/// <summary>
+/// ONE telemetry.rules_outbox row as the drainer reads it (P4 spec 13 S3): the
+/// committed batch plus the id the drainer deletes ONCE ITS PUBLISH RETURNED.
+/// </summary>
+public sealed record RulesOutboxRow(
+    long Id, Guid TenantId, Guid DeviceId,
+    IReadOnlyList<CommittedReading> Readings, DateTimeOffset CreatedAt);
+
+/// <summary>
+/// The outbox's read side (P4 spec 13 S3, D13-3): the transactional outbox that
+/// closes gap (a) — an HTTP batch's evaluation survives a ProcessingHost outage
+/// instead of being lost to a broker blip. The drainer publishes each row as a
+/// <see cref="CommittedBatch"/> and deletes it only after the publish returned;
+/// redelivery is harmless because the engine's 60 s window drops what it already
+/// evaluated. One drainer, no locking (a second host would double-publish, which
+/// the engine absorbs — noted, not designed for).
+/// </summary>
+public interface IRulesOutbox
+{
+    /// <summary>Oldest-first (id order), at most <paramref name="limit"/> tickets.</summary>
+    Task<IReadOnlyList<RulesOutboxRow>> ReadAsync(int limit, CancellationToken ct = default);
+
+    /// <summary>Delete the tickets whose publish succeeded. Never called before the publish.</summary>
+    Task DeleteAsync(IReadOnlyList<long> ids, CancellationToken ct = default);
+
+    /// <summary>Delete tickets older than <paramref name="maxAge"/>; returns the count the warning names.</summary>
+    Task<int> PruneAsync(TimeSpan maxAge, CancellationToken ct = default);
+}

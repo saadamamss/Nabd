@@ -278,8 +278,18 @@ public sealed class AlertService(AlertingDb db) : IAlerting
                 up.Parameters.AddWithValue("id", alertId);
                 await up.ExecuteNonQueryAsync(ct);
             }
+
+            // P4 spec 13 (D13-1): a manual resolve closes the EPISODE, not the
+            // condition. Offline rules are re-armed in this same transaction, so the
+            // next tick can see the silence again and the cooldown (not the latch)
+            // decides when it may notify. Threshold rules are untouched: a live
+            // crossing must never be told "normal" by a human closing the alert.
+            var rearmed = row.Type == AlertTypes.Offline
+                && await RearmOfflineAsync(conn, tx, row.TenantId, row.RuleId, ct);
+            var detail = JsonSerializer.Serialize(new { rearmed }, Json);
+
             await InsertEventAsync(conn, tx, row.TenantId, alertId,
-                "resolved", acting.UserId, why, null, at, ct);
+                "resolved", acting.UserId, why, detail, at, ct);
             await tx.CommitAsync(ct);
 
             return Result<AlertSnapshot>.Success(row with
@@ -443,8 +453,20 @@ public sealed class AlertService(AlertingDb db) : IAlerting
             var elapsed = at - existing.ResolvedAt!.Value;
             if (elapsed < CooldownOf(rule))
             {
-                await InsertEventAsync(conn, tx, rule.TenantId, existing.AlertId,
-                    "suppressed", null, "cooldown", detailJson, at, ct);
+                // P4 spec 13 (D13-1): the suppressed attempt is a LOOK, not a
+                // verdict. Re-arm the offline latch so the next tick can try again —
+                // without this the transition is consumed, the rule stays violating,
+                // and the cooldown can never be spent (only cooldown 0 ever worked).
+                if (type == AlertTypes.Offline)
+                    await RearmOfflineAsync(conn, tx, rule.TenantId, rule.RuleId, ct);
+
+                // ...but the audit row is written ONCE per resolve, not once per tick:
+                // a 60-minute cooldown would otherwise write 120 identical rows.
+                if (!await SuppressedSinceResolveAsync(conn, tx, existing.AlertId, existing.ResolvedAt.Value, ct))
+                {
+                    await InsertEventAsync(conn, tx, rule.TenantId, existing.AlertId,
+                        "suppressed", null, "cooldown", detailJson, at, ct);
+                }
                 await tx.CommitAsync(ct);
 
                 return Result<AlertRaiseResult>.Success(
@@ -659,6 +681,40 @@ public sealed class AlertService(AlertingDb db) : IAlerting
         return await reader.ReadAsync(ct)
             ? (reader.GetGuid(0), reader.GetString(1))
             : null;
+    }
+
+    /// <summary>P4 spec 13 (D13-1): clear an OFFLINE rule's latch inside the caller's
+    /// transaction. The seam is the SECURITY DEFINER function from 0032 — it checks
+    /// the tenant and the rule type itself, so a threshold rule's engine state can
+    /// never be told "normal" by a human closing an alert. The version bump is what
+    /// makes the reset survive the watchdog's publish-before-persist window.</summary>
+    private static async Task<bool> RearmOfflineAsync(
+        NpgsqlConnection conn, NpgsqlTransaction tx,
+        Guid tenantId, Guid ruleId, CancellationToken ct)
+    {
+        await using var cmd = new NpgsqlCommand(
+            "SELECT rules.rearm_offline_rule(@t, @r)", conn, tx);
+        cmd.Parameters.AddWithValue("t", tenantId);
+        cmd.Parameters.AddWithValue("r", ruleId);
+        return (bool)(await cmd.ExecuteScalarAsync(ct))!;
+    }
+
+    /// <summary>P4 spec 13: the suppressed event is written once per resolve, not once
+    /// per tick — a 60-minute cooldown at a 30-second tick would otherwise log 120
+    /// identical rows. Any suppressed row at or after the resolve proves it was logged.</summary>
+    private static async Task<bool> SuppressedSinceResolveAsync(
+        NpgsqlConnection conn, NpgsqlTransaction tx,
+        Guid alertId, DateTimeOffset resolvedAt, CancellationToken ct)
+    {
+        await using var cmd = new NpgsqlCommand("""
+            SELECT EXISTS (
+                SELECT 1 FROM alerting.alert_events
+                 WHERE alert_id = @a AND event = 'suppressed'
+                   AND reason = 'cooldown' AND at >= @since)
+            """, conn, tx);
+        cmd.Parameters.AddWithValue("a", alertId);
+        cmd.Parameters.AddWithValue("since", resolvedAt.UtcDateTime);
+        return (bool)(await cmd.ExecuteScalarAsync(ct))!;
     }
 
     private static async Task InsertEventAsync(

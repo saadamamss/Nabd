@@ -1,5 +1,6 @@
 namespace Nabd.IsolationSuite;
 
+using System.Text.Json;
 using Npgsql;
 using Nabd.TelemetryStore;
 using Nabd.TelemetryStore.Contracts;
@@ -219,7 +220,117 @@ public sealed class TelemetryStoreTests(PostgresFixture pg, ITestOutputHelper ou
         Assert.Equal(2, tracker.FlushCount);
     }
 
+    // ---- fact 11: ONE COMMIT, ONE TICKET (P4 spec 13 S2) -----------------------
+
+    [Fact]
+    public async Task one_batch_leaves_its_rows_and_exactly_one_outbox_ticket()
+    {
+        var device = await SeedDeviceAsync();
+        var batch = Batch(device, ("temp", 0, 22.5, 1), ("temp", 1, 23.0, 2), ("hum", 2, 61.0, 3));
+
+        await Store().StoreBatchAsync(batch);
+
+        Assert.Equal(3, await RowCount(device));
+
+        await using var conn = await pg.Owner.OpenConnectionAsync();
+        await using var cmd = new NpgsqlCommand("""
+            SELECT tenant_id, device_id, readings
+            FROM telemetry.rules_outbox WHERE device_id = @d
+            """, conn);
+        cmd.Parameters.AddWithValue("d", device);
+        await using var r = await cmd.ExecuteReaderAsync();
+        Assert.True(await r.ReadAsync());
+        Assert.Equal(batch.TenantId, r.GetGuid(0));
+        Assert.Equal(device, r.GetGuid(1));
+
+        // the ticket carries the SAME three triples, in the engine's wire shape
+        using var readings = JsonDocument.Parse(r.GetString(2));
+        var triples = readings.RootElement.EnumerateArray()
+            .Select(x => (
+                Device: x.GetProperty("deviceId").GetGuid(),
+                Channel: x.GetProperty("channelKey").GetString(),
+                Value: x.GetProperty("value").GetDouble(),
+                Time: x.GetProperty("timeUtc").GetDateTimeOffset()))
+            .ToList();
+        Assert.Equal(3, triples.Count);
+        Assert.All(triples, t => Assert.Equal(device, t.Device));
+        Assert.Equal(("temp", 22.5, Base), (triples[0].Channel, triples[0].Value, triples[0].Time));
+        Assert.Equal(("hum", 61.0, Base.AddSeconds(2)), (triples[2].Channel, triples[2].Value, triples[2].Time));
+        Assert.False(await r.ReadAsync());   // exactly ONE ticket for the batch
+    }
+
+    // ---- fact 12: ATOMIC, NOT ADJACENT — chunk 1 rolls back with chunk 2 -------
+
+    [Fact]
+    public async Task a_failing_chunk_rolls_back_the_whole_batch_and_writes_no_ticket()
+    {
+        var device = await SeedDeviceAsync();
+        var batch = Batch(device,
+            ("temp", 0, 22.5, 1),
+            ((string)null!, 1, 23.0, 2));   // channel_key is NOT NULL in telemetry.readings
+
+        var ex = await Assert.ThrowsAsync<PostgresException>(() =>
+            Store(batchSize: 1).StoreBatchAsync(batch));
+
+        Assert.Equal("23502", ex.SqlState);
+        Assert.Equal(0, await RowCount(device));       // chunk 1 (already inserted) rolled back
+        Assert.Equal(0, await OutboxCount(device));    // and with it, the ticket
+    }
+
+    // ---- fact 13: AN EMPTY BATCH IS NOT A TICKET --------------------------------
+
+    [Fact]
+    public async Task an_empty_batch_writes_neither_readings_nor_a_ticket()
+    {
+        var device = await SeedDeviceAsync();
+
+        await Store().StoreBatchAsync(Batch(device));
+
+        Assert.Equal(0, await RowCount(device));
+        Assert.Equal(0, await OutboxCount(device));
+    }
+
+    // ---- fact 14: THE TABLE IS APP-ONLY, WITH NO FK -----------------------------
+
+    [Fact]
+    public async Task the_outbox_grants_are_app_only_and_no_fk_guards_the_write()
+    {
+        await using var conn = await pg.Owner.OpenConnectionAsync();
+        await using var cmd = new NpgsqlCommand("""
+            SELECT has_table_privilege('nabd_app', 'telemetry.rules_outbox', 'SELECT'),
+                   has_table_privilege('nabd_app', 'telemetry.rules_outbox', 'INSERT'),
+                   has_table_privilege('nabd_app', 'telemetry.rules_outbox', 'DELETE'),
+                   has_table_privilege('nabd_app', 'telemetry.rules_outbox', 'UPDATE'),
+                   has_sequence_privilege('nabd_app', 'telemetry.rules_outbox_id_seq', 'USAGE'),
+                   has_sequence_privilege('nabd_app', 'telemetry.rules_outbox_id_seq', 'SELECT'),
+                   (SELECT count(*) FROM pg_class c, aclexplode(c.relacl) a
+                     WHERE c.oid = 'telemetry.rules_outbox'::regclass AND a.grantee = 0),
+                   (SELECT count(*) FROM pg_constraint
+                     WHERE conrelid = 'telemetry.rules_outbox'::regclass AND contype = 'f')
+            """, conn);
+        await using var r = await cmd.ExecuteReaderAsync();
+        Assert.True(await r.ReadAsync());
+
+        Assert.True(r.GetBoolean(0));   // SELECT
+        Assert.True(r.GetBoolean(1));   // INSERT
+        Assert.True(r.GetBoolean(2));   // DELETE
+        Assert.False(r.GetBoolean(3));  // UPDATE — a ticket is never rewritten
+        Assert.True(r.GetBoolean(4));    // sequence USAGE
+        Assert.True(r.GetBoolean(5));    // sequence SELECT (currval/returning)
+        Assert.Equal(0L, r.GetInt64(6));  // no PUBLIC grant
+        Assert.Equal(0L, r.GetInt64(7));  // no FK: a deleted device never blocks a commit
+    }
+
     // ---- helpers ----------------------------------------------------------------
+
+    private async Task<long> OutboxCount(Guid device)
+    {
+        await using var conn = await pg.Owner.OpenConnectionAsync();
+        await using var cmd = new NpgsqlCommand(
+            "SELECT count(*) FROM telemetry.rules_outbox WHERE device_id = @d", conn);
+        cmd.Parameters.AddWithValue("d", device);
+        return (long)(await cmd.ExecuteScalarAsync())!;
+    }
 
     private async Task<long> RowCount(Guid device)
     {

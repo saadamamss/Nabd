@@ -61,6 +61,9 @@ public sealed class OfflineWatchdogTests(PostgresFixture pg) : IClassFixture<Pos
     private static CallerContext Admin(TenantRegistrationResult t) =>
         new(t.AdminUser.UserId, t.Tenant.TenantId, ["tenant_admin"]);
 
+    private static CallerContext Viewer(TenantRegistrationResult t) =>
+        new(t.AdminUser.UserId, t.Tenant.TenantId, ["viewer"]);
+
     private async Task<TenantRegistrationResult> RegisterAsync(string label)
     {
         var registration = new TenantRegistration(pg.Db);
@@ -222,6 +225,25 @@ public sealed class OfflineWatchdogTests(PostgresFixture pg) : IClassFixture<Pos
         await using var reader = await cmd.ExecuteReaderAsync();
         Assert.True(await reader.ReadAsync(), "the offline state row must exist");
         return (reader.GetString(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetBoolean(2));
+    }
+
+    /// <summary>P4 spec 13: the latch AND its version — a re-arm bumps the version, so a
+    /// stale watchdog write (publish-before-persist) can be discarded instead of
+    /// clobbering the human's reset.</summary>
+    private async Task<(string State, DateTimeOffset? ViolatingSince, bool Fired, long Version)> ReadRearmAsync(Guid ruleId)
+    {
+        await using var conn = await pg.Owner.OpenConnectionAsync();
+        await using var cmd = new NpgsqlCommand("""
+            SELECT last_state, violating_since, fired, state_version
+              FROM rules.rule_eval_state WHERE rule_id = @r;
+            """, conn);
+        cmd.Parameters.AddWithValue("r", ruleId);
+        await using var reader = await cmd.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync(), "the offline state row must exist");
+        return (reader.GetString(0),
+            reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1),
+            reader.GetBoolean(2),
+            reader.GetInt64(3));
     }
 
     // ---- fact 1 — the dropout fires once, at the window, with the true gap -------
@@ -570,6 +592,151 @@ public sealed class OfflineWatchdogTests(PostgresFixture pg) : IClassFixture<Pos
         var after = await ReadEvalStampAsync(offline.RuleId);
         Assert.Equal(before, after);                  // still violating, same stamp, still fired
         Assert.Equal(["opened"],
+            (await EventsAsync(alert.AlertId)).Select(e => e.Event).ToArray());
+    }
+
+    // ---- fact 12 — a manual resolve re-arms the rule (P4 spec 13, D13-1) --------
+
+    [Fact]
+    public async Task a_manual_resolve_rearms_the_offline_rule()
+    {
+        var (tenant, asset, device, offline) = await FreshAsync("rearm");
+        var (watchdog, alerts, _, _, tracker) = Rig();
+
+        await MarkAndFlushAsync(tracker, tenant, device, T0);
+        await watchdog.TickAsync(T0.AddMinutes(31));
+        var alert = await AlertAsync(alerts, tenant, asset);
+        Assert.NotNull(alert);
+
+        var latched = await ReadRearmAsync(offline.RuleId);
+        Assert.Equal("violating", latched.State);
+        Assert.NotNull(latched.ViolatingSince);
+        Assert.True(latched.Fired);
+
+        // a viewer may not resolve — and the refusal must not touch the latch
+        var forbidden = await alerts.ResolveAsync(Viewer(tenant), alert!.AlertId, null);
+        Assert.False(forbidden.IsSuccess, "viewer must not resolve alerts");
+        Assert.Equal(IdentityErrors.Forbidden, forbidden.Error);
+        Assert.Equal("violating", (await ReadRearmAsync(offline.RuleId)).State);
+
+        var resolved = await alerts.ResolveAsync(Admin(tenant), alert.AlertId, null);
+        Assert.True(resolved.IsSuccess, resolved.Error);
+
+        var rearmed = await ReadRearmAsync(offline.RuleId);
+        Assert.Equal("normal", rearmed.State);
+        Assert.Null(rearmed.ViolatingSince);
+        Assert.False(rearmed.Fired);
+        Assert.True(rearmed.Version > latched.Version, "the re-arm must bump the state version");
+
+        var events = await EventsAsync(alert.AlertId);
+        var resolvedEvent = Assert.Single(events, e => e.Event == "resolved");
+        Assert.Contains("\"rearmed\": true", resolvedEvent.Detail!);
+    }
+
+    // ---- fact 13 — the cooldown is the only gate (P4 spec 13, R2) ---------------
+
+    [Fact]
+    public async Task a_resolved_offline_alert_waits_out_the_cooldown_and_then_reopens()
+    {
+        var (tenant, asset, device, offline) = await FreshAsync("cool");
+        var (watchdog, alerts, _, rec, tracker) = Rig();
+
+        await MarkAndFlushAsync(tracker, tenant, device, T0);
+        await watchdog.TickAsync(T0.AddMinutes(31));
+        var alert = await AlertAsync(alerts, tenant, asset);
+        Assert.NotNull(alert);
+        Assert.Single(rec.RaisedForRule(offline.RuleId));
+
+        // the walk's shape: a one-minute cooldown (60 is the seed; the door allows both)
+        var rules = new DeviceRules(pg.Rules);
+        var edited = await rules.UpdateRuleAsync(Admin(tenant), device, offline.RuleId,
+            new RuleUpdateRequest(CooldownMinutes: 1));
+        Assert.True(edited.IsSuccess, edited.Error);
+
+        var resolved = await alerts.ResolveAsync(Admin(tenant), alert!.AlertId, null);
+        Assert.True(resolved.IsSuccess, resolved.Error);
+        var resolvedAt = resolved.Value.ResolvedAt!.Value;
+
+        // +30 s: inside the cooldown — one suppressed row, nothing re-notified,
+        // and the rule is LEFT RE-ARMED (the stale watchdog write must not clobber it)
+        await watchdog.TickAsync(resolvedAt.AddSeconds(30));
+        Assert.Single(rec.RaisedForRule(offline.RuleId));
+        Assert.Equal("normal", (await ReadRearmAsync(offline.RuleId)).State);
+
+        // +59 s: still inside — no second event, still re-armed
+        await watchdog.TickAsync(resolvedAt.AddSeconds(59));
+        Assert.Single(rec.RaisedForRule(offline.RuleId));
+        var suppressed = (await EventsAsync(alert.AlertId)).Where(e => e.Event == "suppressed").ToList();
+        Assert.Single(suppressed);
+        Assert.Equal("cooldown", suppressed[0].Reason);
+        Assert.Equal("normal", (await ReadRearmAsync(offline.RuleId)).State);
+
+        // +61 s: the cooldown is spent — the SAME row reopens, exactly one new push
+        await watchdog.TickAsync(resolvedAt.AddSeconds(61));
+        var reopened = await AlertAsync(alerts, tenant, asset);
+        Assert.Equal(AlertStatuses.Open, reopened!.Status);
+        Assert.Equal(2, rec.RaisedForRule(offline.RuleId).Count);
+
+        var events = await EventsAsync(alert.AlertId);
+        Assert.Equal(["opened", "resolved", "suppressed", "reopened"],
+            events.Select(e => e.Event).ToArray());
+    }
+
+    // ---- fact 14 — cooldown 0 means "the next raise" (the owner's 03:19:21) ------
+
+    [Fact]
+    public async Task a_zero_cooldown_offline_rule_reopens_on_the_next_raise()
+    {
+        var (tenant, asset, device, offline) = await FreshAsync("zero");
+        var (watchdog, alerts, _, rec, tracker) = Rig();
+
+        await MarkAndFlushAsync(tracker, tenant, device, T0);
+        await watchdog.TickAsync(T0.AddMinutes(31));
+        var alert = await AlertAsync(alerts, tenant, asset);
+        Assert.NotNull(alert);
+
+        var rules = new DeviceRules(pg.Rules);
+        var edited = await rules.UpdateRuleAsync(Admin(tenant), device, offline.RuleId,
+            new RuleUpdateRequest(CooldownMinutes: 0));
+        Assert.True(edited.IsSuccess, edited.Error);
+
+        var resolved = await alerts.ResolveAsync(Admin(tenant), alert!.AlertId, null);
+        Assert.True(resolved.IsSuccess, resolved.Error);
+
+        // no cooldown left to spend: the very next raise reopens the same row
+        await watchdog.TickAsync(resolved.Value.ResolvedAt!.Value.AddSeconds(30));
+        var reopened = await AlertAsync(alerts, tenant, asset);
+        Assert.Equal(AlertStatuses.Open, reopened!.Status);
+        Assert.Equal(2, rec.RaisedForRule(offline.RuleId).Count);
+        Assert.Equal(["opened", "resolved", "reopened"],
+            (await EventsAsync(alert.AlertId)).Select(e => e.Event).ToArray());
+    }
+
+    // ---- fact 15 — a return after a manual resolve is a silent no-op ------------
+
+    [Fact]
+    public async Task a_device_that_returns_after_a_manual_resolve_is_a_silent_no_op()
+    {
+        var (tenant, asset, device, offline) = await FreshAsync("noop");
+        var (watchdog, alerts, _, rec, tracker) = Rig();
+
+        await MarkAndFlushAsync(tracker, tenant, device, T0);
+        await watchdog.TickAsync(T0.AddMinutes(31));
+        var alert = await AlertAsync(alerts, tenant, asset);
+        Assert.NotNull(alert);
+
+        var resolved = await alerts.ResolveAsync(Admin(tenant), alert!.AlertId, null);
+        Assert.True(resolved.IsSuccess, resolved.Error);
+        var resolvedAt = resolved.Value.ResolvedAt!.Value;
+
+        // the device speaks again — the episode is already closed by hand
+        await tracker.MarkSeenAsync(device, tenant.Tenant.TenantId, resolvedAt.AddMinutes(1), resolvedAt.AddMinutes(1));
+        await watchdog.TickAsync(resolvedAt.AddMinutes(1).AddSeconds(1));
+
+        Assert.Empty(rec.ForRuleOnline(offline.RuleId));   // nothing to restore
+        Assert.Empty(rec.Resolved);                        // no second resolve, no notification
+        Assert.Equal(AlertStatuses.Resolved, (await AlertAsync(alerts, tenant, asset))!.Status);
+        Assert.Equal(["opened", "resolved"],
             (await EventsAsync(alert.AlertId)).Select(e => e.Event).ToArray());
     }
 }

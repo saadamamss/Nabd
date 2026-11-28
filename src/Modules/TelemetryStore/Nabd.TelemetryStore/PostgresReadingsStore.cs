@@ -1,27 +1,41 @@
 namespace Nabd.TelemetryStore;
 
+using System.Text.Json;
 using Nabd.TelemetryStore.Contracts;
 
 /// <summary>
-/// The real batch writer (P3 spec 04, FR-23 + NFR-04). Each chunk is ONE
-/// multi-row parameterized INSERT … SELECT FROM unnest(…) with
-/// ON CONFLICT (device_id, channel_key, time, seq) DO NOTHING — 0003's
-/// readings_identity_uq (NULLS NOT DISTINCT). Idempotent by construction:
+/// The real batch writer (P3 spec 04, FR-23 + NFR-04; P4 spec 13 S2 adds the
+/// ticket). Each chunk is ONE multi-row parameterized INSERT … SELECT FROM
+/// unnest(…) with ON CONFLICT (device_id, channel_key, time, seq) DO NOTHING —
+/// 0003's readings_identity_uq (NULLS NOT DISTINCT). Idempotent by construction:
 /// retries and broker redeliveries are free. COPY is deliberately NOT used —
 /// it cannot skip duplicates (plan/05 §6). The batch-size knob
 /// (Ingestion:BatchSize, default 500 — plan/09 §4.2) chunks transparently;
 /// measure later, don't tune now.
+///
+/// The WHOLE batch (every chunk + one telemetry.rules_outbox ticket) is ONE
+/// transaction: either the readings are durable AND queued for evaluation, or
+/// neither happened. The ticket means "evaluate these" — it is written even when
+/// every reading was already stored (0 rows inserted); the engine drops history.
 /// </summary>
 public sealed class PostgresReadingsStore(TelemetryStoreDb db, int batchSize = 500) : IReadingsStore
 {
+    // The engine consumes CommittedReading's wire shape ({deviceId, channelKey,
+    // value, timeUtc}) — one shape only, camelCase by the Web defaults.
+    private static readonly JsonSerializerOptions OutboxJson = new(JsonSerializerDefaults.Web);
+
     public async Task StoreBatchAsync(ReadingBatchDto batch, CancellationToken ct = default)
     {
+        if (batch.Readings.Count == 0) return;   // an empty batch is not a ticket
+
         await using var conn = await db.OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
         foreach (var chunk in batch.Readings.Chunk(batchSize))
         {
-            // ONE statement per chunk = its own atomic commit. Ack (the caller's
-            // job) fires only after this method returns — i.e., after EVERY chunk
-            // committed. A crash between commit and ack = redelivery = no-op here.
+            // ONE statement per chunk, all inside the batch's transaction. Ack
+            // (the caller's job) fires only after the COMMIT below — a crash
+            // between commit and ack = redelivery = no-op here.
             await using var cmd = new Npgsql.NpgsqlCommand("""
                 INSERT INTO telemetry.readings
                     (time, received_at, tenant_id, device_id, channel_key, value, seq)
@@ -29,7 +43,7 @@ public sealed class PostgresReadingsStore(TelemetryStoreDb db, int batchSize = 5
                     @times::timestamptz[], @received::timestamptz[], @tenants::uuid[],
                     @devices::uuid[], @channels::text[], @values::float8[], @seqs::bigint[])
                 ON CONFLICT (device_id, channel_key, time, seq) DO NOTHING
-                """, conn);
+                """, conn, tx);
 
             cmd.Parameters.AddWithValue("times", chunk.Select(r => r.TimeUtc).ToArray());
             cmd.Parameters.AddWithValue("received", chunk.Select(r => r.ReceivedAtUtc).ToArray());
@@ -41,6 +55,25 @@ public sealed class PostgresReadingsStore(TelemetryStoreDb db, int batchSize = 5
 
             await cmd.ExecuteNonQueryAsync(ct);
         }
+
+        // The ticket: same transaction as the readings, so "stored" and "queued
+        // for evaluation" are one fact. S3's drainer publishes it as CommittedBatch.
+        await using (var ticket = new Npgsql.NpgsqlCommand("""
+            INSERT INTO telemetry.rules_outbox (tenant_id, device_id, readings)
+            VALUES (@tenant, @device, @readings::jsonb)
+            """, conn, tx))
+        {
+            ticket.Parameters.AddWithValue("tenant", batch.TenantId);
+            ticket.Parameters.AddWithValue("device", batch.DeviceId);
+            ticket.Parameters.AddWithValue("readings", JsonSerializer.Serialize(
+                batch.Readings
+                    .Select(r => new CommittedReading(batch.DeviceId, r.ChannelKey, r.Value, r.TimeUtc))
+                    .ToArray(),
+                OutboxJson));
+            await ticket.ExecuteNonQueryAsync(ct);
+        }
+
+        await tx.CommitAsync(ct);
     }
 
     public async Task StoreFlushAsync(IReadOnlyList<FlushReadingDto> readings, CancellationToken ct = default)

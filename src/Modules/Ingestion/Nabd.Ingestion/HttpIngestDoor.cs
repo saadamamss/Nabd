@@ -10,7 +10,9 @@ using Nabd.TelemetryStore.Contracts;
 /// ruling): the SECOND transport over the SAME pipeline. Order is a contract:
 /// credential → quota → body size → bounded concurrency → pipeline → store
 /// commit → presence → 200. NOTHING is 200 before the commit — a client that
-/// saw 200 never lost rows (the spike's in-flight exposure = 0).
+/// saw 200 never lost rows (the spike's in-flight exposure = 0), and that same
+/// commit writes one telemetry.rules_outbox ticket (P4 spec 13 S2): 200 = stored
+/// AND queued for rule evaluation.
 /// Overload SHEDS (429 + Retry-After) instead of ballooning latency — the
 /// VETO's whole point (plan/05 §7: overflow → backpressure, not memory).
 /// </summary>
@@ -90,7 +92,8 @@ public sealed class HttpIngestDoor(
                 accepted.Select(r => new ReadingDto(
                     r.ChannelKey, r.TimeUtc, r.Value, r.Seq, r.ReceivedAtUtc)).ToList());
 
-            await store.StoreBatchAsync(batch, ct);   // الالتزام أولاً وقبل كل شيء
+            await store.StoreBatchAsync(batch, ct);   // الالتزام أولاً وقبل كل شيء —
+                                                      // readings + outbox ticket, one commit
 
             // presence rides after the commit
             await deviceStatus.MarkSeenAsync(

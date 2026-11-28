@@ -128,6 +128,7 @@ function timeToMinutes(value: string): number {
                   />
                 </div>
               </div>
+              <p class="ui-hint">{{ 'rules.cooldownHint' | transloco }}</p>
               @if (openChannels().length === 0) {
                 <p class="ui-note">{{ 'rules.noFreeChannel' | transloco }}</p>
               }
@@ -190,6 +191,7 @@ function timeToMinutes(value: string): number {
                   {{ 'rules.enabled' | transloco }}
                 </label>
               </div>
+              <p class="ui-hint">{{ 'rules.cooldownHint' | transloco }}</p>
 
               <h3 class="ui-title">{{ 'rules.quietTitle' | transloco }}</h3>
               <p class="ui-hint">{{ 'rules.quietHint' | transloco }}</p>
@@ -343,6 +345,7 @@ function timeToMinutes(value: string): number {
                 {{ 'rules.enabled' | transloco }}
               </label>
             </fieldset>
+            <p class="ui-hint">{{ 'rules.cooldownHint' | transloco }}</p>
             @if (canManage()) {
               <div class="ui-actions">
                 <button class="ui-btn is-primary" type="submit" [disabled]="offlineForm.invalid || busy()">
