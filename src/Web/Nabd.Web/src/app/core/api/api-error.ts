@@ -46,6 +46,8 @@ const CODE_KEYS: Readonly<Record<string, string>> = {
   'feedback:rate_limited': 'errors.rateLimited',
   // spec 08: the Telegram severities door (NotificationErrors in the Notifications room)
   'notifications:invalid_severity': 'errors.invalidSeverity',
+  // spec 09: the console's own product — a disabled workspace is not a generic error
+  'identity:tenant_disabled': 'errors.tenantDisabled',
 };
 
 /** Every code this UI knows how to translate (the parity test enumerates it). */

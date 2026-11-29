@@ -7,7 +7,7 @@ import { ForgotPasswordPage } from './pages/forgot-password/forgot-password';
 import { ResetPasswordPage } from './pages/reset-password/reset-password';
 import { AccountPage } from './pages/settings/account';
 import { NotificationsPage } from './pages/settings/notifications/notifications';
-import { StubPage } from './pages/stub-page/stub-page';
+import { PlatformPage } from './pages/platform/platform';
 import { UsersPage } from './pages/users/users';
 import { AssetsPage } from './pages/assets/assets';
 import { DevicesPage } from './pages/devices/devices';
@@ -48,10 +48,10 @@ export const routes: Routes = [
       { path: 'settings/account', component: AccountPage },
       // P5 spec 08: the user's own Telegram channel (FR-38), all roles.
       { path: 'settings/notifications', component: NotificationsPage },
+      // P5 spec 09: the fleet console replaced the stub — route + guard were 01's.
       {
         path: 'platform',
-        component: StubPage,
-        data: { page: 'platform' },
+        component: PlatformPage,
         canActivate: [platformGuard],
       },
     ],

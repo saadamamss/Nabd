@@ -368,10 +368,6 @@
     "alerts": {
       "title": "Alerts",
       "body": "The alert feed arrives in a later step."
-    },
-    "platform": {
-      "title": "Platform",
-      "body": "The platform console arrives in a later step."
     }
   },
   "settings": {
@@ -449,7 +445,8 @@
     "feedbackEmail": "That contact email is not valid.",
     "feedbackLocale": "That language is not supported.",
     "feedbackPage": "This page's address is too long to attach.",
-    "rateLimited": "You are sending too quickly. Try again shortly."
+    "rateLimited": "You are sending too quickly. Try again shortly.",
+    "tenantDisabled": "This workspace is disabled. Ask the platform administrator to enable it."
   },
   "toast": {
     "created": "Added.",
@@ -467,7 +464,9 @@
     "ruleDeleted": "Rule deleted.",
     "guardSaved": "Offline guard saved.",
     "alertAcknowledged": "Alert acknowledged.",
-    "alertResolved": "Alert resolved."
+    "alertResolved": "Alert resolved.",
+    "tenantDisabled": "Workspace disabled.",
+    "tenantEnabled": "Workspace enabled."
   },
   "feedback": {
     "open": "Send feedback",
@@ -482,5 +481,29 @@
     "sending": "Sending…",
     "sent": "Thanks — your feedback was sent.",
     "retryIn": "Please wait {{seconds}} s before sending again."
+  },
+  "platform": {
+    "title": "Platform console",
+    "body": "Every workspace on this deployment, with the usage the audited admin lane can prove: active assets, the device credentials each workspace holds, and readings in the last 24 hours.",
+    "refresh": "Refresh",
+    "totals": "Fleet totals",
+    "tenants": "Workspaces",
+    "disabledCount": "Disabled",
+    "activeAssets": "Active assets",
+    "activeDevices": "Active devices",
+    "readings24h": "Readings / 24 h",
+    "locale": "Language",
+    "created": "Created",
+    "status": "Status",
+    "isActive": "Active",
+    "isDisabled": "Disabled",
+    "disable": "Disable",
+    "enable": "Enable",
+    "disableTitle": "Disable {{name}}?",
+    "disableBody": "Blocks new sign-ins and ends open sessions at their next renewal — a disabled workspace's refresh is refused and its session closed. An access token already issued lives up to 15 minutes. It does not stop ingestion, rules or alerting.",
+    "enableTitle": "Enable {{name}}?",
+    "enableBody": "Members can sign in again and sessions renew. Ingestion and alerting were never stopped.",
+    "empty": "No workspaces on this deployment yet.",
+    "usageHint": "Active devices counts the credentials a workspace holds (token not revoked and device active). A device under an archived asset stays counted while its credential is live."
   }
 }

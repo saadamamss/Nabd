@@ -48,6 +48,8 @@ const SERVER_CODES = [
   'identity:invalid_email',
   'identity:weak_password',
   'notifications:invalid_severity',
+  // spec 09: the console's product — a disabled workspace has its own line
+  'identity:tenant_disabled',
 ] as const;
 
 describe('describeApiError', () => {
