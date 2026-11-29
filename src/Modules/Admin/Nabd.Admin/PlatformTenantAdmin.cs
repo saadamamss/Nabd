@@ -31,10 +31,23 @@ public sealed class PlatformTenantAdmin : IPlatformTenantAdmin
 
         await using var conn = await _db.OpenAdminConnectionAsync(ct);
 
+        // P5 spec 09 K3: one pass over the fleet, every count tenant-scoped by
+        // construction. The casts are not cosmetic — count(*) is bigint and
+        // sum(bigint) is numeric; the reader's int/long must not guess.
         await using var cmd = new NpgsqlCommand("""
-            SELECT id, name, locale, is_active, created_at
-            FROM identity.tenants
-            ORDER BY created_at
+            SELECT t.id, t.name, t.locale, t.is_active, t.created_at,
+                   COALESCE(a.n, 0), COALESCE(d.n, 0),
+                   COALESCE((SELECT sum(h.total)::bigint
+                               FROM telemetry.readings_hourly h
+                              WHERE h.tenant_id = t.id
+                                AND h.bucket >= now() - interval '24 hours'), 0)
+              FROM identity.tenants t
+              LEFT JOIN (SELECT tenant_id, count(*)::int AS n FROM assets.assets
+                          WHERE is_active GROUP BY tenant_id) a ON a.tenant_id = t.id
+              LEFT JOIN (SELECT tenant_id, count(*)::int AS n FROM assets.devices
+                          WHERE token_revoked_at IS NULL AND is_active
+                          GROUP BY tenant_id) d ON d.tenant_id = t.id
+             ORDER BY t.created_at
         """, conn);
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -46,7 +59,10 @@ public sealed class PlatformTenantAdmin : IPlatformTenantAdmin
                 reader.GetString(1),
                 reader.GetString(2),
                 reader.GetBoolean(3),
-                reader.GetDateTime(4)
+                reader.GetDateTime(4),
+                reader.GetInt32(5),
+                reader.GetInt32(6),
+                reader.GetInt64(7)
             ));
         }
 

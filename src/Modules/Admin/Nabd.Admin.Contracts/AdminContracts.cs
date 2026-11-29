@@ -7,9 +7,16 @@ namespace Nabd.Admin.Contracts;
 /// FR-61 as seen by the fleet page: one row per tenant, status included.
 /// Snapshot naming matches Identity's TenantSnapshot on purpose — the P5
 /// console renders this record without room-crossing reads.
+/// The three usage columns (P5 spec 09, K2) are counts, not estimates:
+/// <c>ActiveAssets</c> = <c>assets.assets.is_active</c>;
+/// <c>ActiveDevices</c> = `token_revoked_at IS NULL AND is_active` — the credential
+/// pair 0014 checks, not one half of it (C2);
+/// <c>Readings24h</c> = <c>sum(telemetry.readings_hourly.total)</c> over the last
+/// 24 h — readings, never "messages/day", which no store can compute (C3).
 /// </summary>
 public sealed record TenantFleetSnapshot(
-    Guid TenantId, string Name, string Locale, bool IsActive, DateTimeOffset CreatedAtUtc);
+    Guid TenantId, string Name, string Locale, bool IsActive, DateTimeOffset CreatedAtUtc,
+    int ActiveAssets, int ActiveDevices, long Readings24h);
 
 /// <summary>
 /// P5 spec 06 (F9): one stored feedback message as the owner's read returns it.
