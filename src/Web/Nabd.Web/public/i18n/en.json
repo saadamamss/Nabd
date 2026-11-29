@@ -504,6 +504,20 @@
     "enableTitle": "Enable {{name}}?",
     "enableBody": "Members can sign in again and sessions renew. Ingestion and alerting were never stopped.",
     "empty": "No workspaces on this deployment yet.",
-    "usageHint": "Active devices counts the credentials a workspace holds (token not revoked and device active). A device under an archived asset stays counted while its credential is live."
+    "usageHint": "Active devices counts the credentials a workspace holds (token not revoked and device active). A device under an archived asset stays counted while its credential is live.",
+    "feedback": {
+      "open": "Feedback",
+      "title": "Feedback",
+      "body": "What operators sent from inside their workspaces. The author and workspace are stamped at send time, so a message outlives the account.",
+      "back": "Back to the fleet",
+      "workspace": "Workspace",
+      "author": "Author",
+      "page": "Page",
+      "received": "Received",
+      "message": "Message",
+      "count": "{{shown}} of {{total}}",
+      "empty": "No feedback has been sent yet.",
+      "refresh": "Refresh"
+    }
   }
 }

@@ -1,4 +1,5 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ApiProblem, describeApiError } from '../../core/api/api-error';
 import { FleetTenant, PlatformApi } from '../../core/api/platform.service';
@@ -24,7 +25,7 @@ interface FleetTotals {
  */
 @Component({
   selector: 'app-platform-page',
-  imports: [TranslocoPipe],
+  imports: [RouterLink, TranslocoPipe],
   template: `
     <section class="ui-page">
       <header class="ui-head">
@@ -33,9 +34,12 @@ interface FleetTotals {
           <h1 class="ui-title">{{ 'platform.title' | transloco }}</h1>
           <p class="ui-sub">{{ 'platform.body' | transloco }}</p>
         </div>
-        <button class="ui-btn" type="button" (click)="load()" [disabled]="loading()">
-          {{ (loading() ? 'common.loading' : 'platform.refresh') | transloco }}
-        </button>
+        <div class="ui-actions">
+          <a class="ui-btn" routerLink="/platform/feedback">{{ 'platform.feedback.open' | transloco }}</a>
+          <button class="ui-btn" type="button" (click)="load()" [disabled]="loading()">
+            {{ (loading() ? 'common.loading' : 'platform.refresh') | transloco }}
+          </button>
+        </div>
       </header>
 
       @if (rows().length) {

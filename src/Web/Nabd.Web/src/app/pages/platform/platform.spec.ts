@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTestTransloco } from '../../testing/test-transloco';
@@ -51,7 +52,12 @@ interface Harness {
 async function setup(): Promise<Harness> {
   TestBed.configureTestingModule({
     imports: [PlatformPage],
-    providers: [provideHttpClient(), provideHttpClientTesting(), ...provideTestTransloco()],
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([]),
+      ...provideTestTransloco(),
+    ],
   });
 
   const http = TestBed.inject(HttpTestingController);
@@ -266,7 +272,12 @@ describe('PlatformPage', () => {
   it('renders the empty state and a retryable error surface', async () => {
     TestBed.configureTestingModule({
       imports: [PlatformPage],
-      providers: [provideHttpClient(), provideHttpClientTesting(), ...provideTestTransloco()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        ...provideTestTransloco(),
+      ],
     });
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(PlatformPage);

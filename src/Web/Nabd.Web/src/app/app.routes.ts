@@ -8,6 +8,7 @@ import { ResetPasswordPage } from './pages/reset-password/reset-password';
 import { AccountPage } from './pages/settings/account';
 import { NotificationsPage } from './pages/settings/notifications/notifications';
 import { PlatformPage } from './pages/platform/platform';
+import { PlatformFeedbackPage } from './pages/platform/platform-feedback';
 import { UsersPage } from './pages/users/users';
 import { AssetsPage } from './pages/assets/assets';
 import { DevicesPage } from './pages/devices/devices';
@@ -52,6 +53,12 @@ export const routes: Routes = [
       {
         path: 'platform',
         component: PlatformPage,
+        canActivate: [platformGuard],
+      },
+      // P5 spec 09 S3 (`D-fb-screen`): the owner's read over spec 06's door.
+      {
+        path: 'platform/feedback',
+        component: PlatformFeedbackPage,
         canActivate: [platformGuard],
       },
     ],
