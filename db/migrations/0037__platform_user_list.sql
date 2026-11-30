@@ -28,18 +28,41 @@ RETURNS TABLE (
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = identity, pg_temp
 AS $$
-    SELECT u.id, u.tenant_id, t.name, u.email::text, u.display_name, u.locale,
-           COALESCE(r.role_code, '')::text, u.created_at,
-           (count(*) OVER ())::bigint       -- computed BEFORE LIMIT: the TRUE total
-      FROM identity.users u
-      LEFT JOIN identity.tenants t    ON t.id = u.tenant_id
-      LEFT JOIN identity.user_roles r ON r.user_id = u.id AND r.tenant_id = u.tenant_id
-     WHERE EXISTS (SELECT 1 FROM identity.users a
-                    WHERE a.id = p_actor AND a.tenant_id IS NULL)   -- I5: fail shut
-       AND (u.tenant_id IS NULL) = (p_realm = 'platform')
-     ORDER BY u.created_at, u.id
-     LIMIT  LEAST(GREATEST(p_limit, 1), 200)
-     OFFSET GREATEST(p_offset, 0);
+    WITH staff AS (
+        SELECT 1 AS ok
+          FROM identity.users a
+         WHERE a.id = p_actor AND a.tenant_id IS NULL   -- I5: fail shut, ONE definition
+    ), filtered AS (
+        SELECT u.id            AS id,
+               u.tenant_id     AS tid,
+               t.name          AS tname,
+               u.email::text   AS mail,
+               u.display_name  AS dname,
+               u.locale        AS loc,
+               COALESCE(r.role_code, '')::text AS role,
+               u.created_at    AS created
+          FROM identity.users u
+          LEFT JOIN identity.tenants t    ON t.id = u.tenant_id
+          LEFT JOIN identity.user_roles r ON r.user_id = u.id AND r.tenant_id = u.tenant_id
+         WHERE (u.tenant_id IS NULL) = (p_realm = 'platform')
+    ), counted AS (
+        SELECT count(*)::bigint AS total FROM filtered
+    )
+    -- The count rides OUTSIDE the page on purpose: a window count vanishes with an empty
+    -- page, so an OFFSET past the last row used to report total = 0 — "the fleet is empty"
+    -- when the truth was "this page is past the end". One row always comes back for a
+    -- STAFF actor; a NULL user_id means "no rows on this page", never "no fleet" (T4.10).
+    -- `staff` is the gate: a customer id makes it empty, so CROSS JOIN yields ZERO rows —
+    -- the sentinel must never be the thing that breaks the I5 fail-shut (T4.2).
+    SELECT p.id, p.tid, p.tname, p.mail, p.dname, p.loc, p.role, p.created, c.total
+      FROM staff s
+      CROSS JOIN counted c
+      LEFT JOIN LATERAL (
+          SELECT * FROM filtered
+           ORDER BY created, id
+           LIMIT  LEAST(GREATEST(p_limit, 1), 200)
+           OFFSET GREATEST(p_offset, 0)
+      ) p ON true;
 $$;
 
 COMMENT ON FUNCTION identity.platform_list_users(uuid, text, int, int) IS

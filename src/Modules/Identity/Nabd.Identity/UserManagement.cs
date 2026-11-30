@@ -73,6 +73,9 @@ public sealed class UserManagement : IUserManagement, IPlatformUsers
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
+            total = reader.GetInt64(8);                 // every row carries the true total
+            if (reader.IsDBNull(0)) continue;           // the empty page's sentinel row (T4.10)
+
             rows.Add(new PlatformUserRow(
                 reader.GetGuid(0),
                 reader.IsDBNull(1) ? null : reader.GetGuid(1),
@@ -82,7 +85,6 @@ public sealed class UserManagement : IUserManagement, IPlatformUsers
                 reader.GetString(5),
                 reader.GetString(6),
                 reader.GetDateTime(7)));
-            total = reader.GetInt64(8);
         }
 
         PlatformAudit.Write(_log, acting, Operations.UserListAll, null, null, "listed");

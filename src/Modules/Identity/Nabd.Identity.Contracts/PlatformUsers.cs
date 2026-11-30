@@ -12,7 +12,8 @@ public sealed record PlatformUserRow(
     Guid UserId, Guid? TenantId, string? TenantName, string Email,
     string DisplayName, string Locale, string Role, DateTimeOffset CreatedAt);
 
-/// <summary><c>Total</c> is the fleet's true count, never the page's length.</summary>
+/// <summary><c>Total</c> is the fleet's true count, never the page's length — an empty page
+/// past the end still reports it (the function returns a sentinel row with a null id).</summary>
 public sealed record PlatformUserPage(IReadOnlyList<PlatformUserRow> Items, long Total);
 
 /// <summary>The create body on the platform lane — the tenant comes from the route.</summary>

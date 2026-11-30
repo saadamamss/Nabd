@@ -256,4 +256,26 @@ public sealed class PlatformUsersTests(PostgresFixture pg) : IClassFixture<Postg
             await clean.ExecuteNonQueryAsync();
         }
     }
+
+    // ---- T4.10: a page past the end still carries the TRUE total ---------------------
+    // A window count dies with an empty page, so the count rides on its own row: the UI
+    // must be able to say "page 4 of 40", never "the fleet is empty".
+
+    [Fact]
+    public async Task an_offset_past_the_end_returns_no_rows_and_the_true_total()
+    {
+        await RegisterAsync("past-end");                        // the fleet is never empty here
+        var staff = await StaffCallerAsync();
+
+        var trueTotal = await OwnerCountAsync(
+            "SELECT count(*) FROM identity.users WHERE tenant_id IS NOT NULL");
+        Assert.True(trueTotal > 0);
+
+        var page = await NewService().ListUsersAsync(
+            staff, "tenant", limit: 50, offset: (int)trueTotal + 1_000);
+
+        Assert.True(page.IsSuccess, page.Error);
+        Assert.Empty(page.Value.Items);                         // past the last row...
+        Assert.Equal(trueTotal, page.Value.Total);              // ...and the count survives
+    }
 }
