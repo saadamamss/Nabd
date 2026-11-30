@@ -192,6 +192,26 @@ public sealed class PostgresFixture : IAsyncLifetime
         await _container.DisposeAsync();
     }
 
+    /// <summary>
+    /// Spec 09b S1: one staff row (tenant_id NULL), created on the OWNER lane — RLS is the thing
+    /// the facts test, not a thing to bypass in setup. Every S1–S6 staff fact reuses this shape
+    /// rather than inventing its own; building a staff row five ways is how rigs drift.
+    /// </summary>
+    public async Task<Guid> CreatePlatformAdminAsync(string email, string password)
+    {
+        var id = Guid.NewGuid();
+        await using var conn = await Owner.OpenConnectionAsync();
+        await using var cmd = new NpgsqlCommand("""
+            INSERT INTO identity.users (id, tenant_id, email, display_name, locale, password_hash)
+            VALUES (@id, NULL, @email, 'Platform Staff', 'en', @hash)
+            """, conn);
+        cmd.Parameters.AddWithValue("id", id);
+        cmd.Parameters.AddWithValue("email", email);
+        cmd.Parameters.AddWithValue("hash", PasswordHasher.Hash(password));
+        await cmd.ExecuteNonQueryAsync();
+        return id;
+    }
+
     /// The real repo root (walk parents until db/migrations exists — never a copied schema).
     private static string FindMigrationsDirectory()
     {
