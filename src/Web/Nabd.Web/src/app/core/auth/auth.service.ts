@@ -72,18 +72,25 @@ export class AuthService {
   }
 
   /**
-   * The password-change door (spec 07, C11): self only, and the ids come from
-   * the token's own snapshot — never from a form or a route. No snapshot means
-   * no honest door to call, so nothing leaves the client.
+   * The password-change door (spec 07 C11; spec 09b S2c): self only, and the
+   * caller's id comes from the token itself — the URL carries no tenant and no
+   * user. No snapshot means no honest door to call, so nothing leaves the client.
    */
   changePassword(currentPassword: string, newPassword: string): Observable<void> {
-    const user = this.user();
-    if (!user) return throwError(() => new Error('changePassword needs a session snapshot'));
+    if (!this.user()) return throwError(() => new Error('changePassword needs a session snapshot'));
 
-    return this.http.patch<void>(
-      `${this.base}/api/v1/auth/${user.tenantId}/users/${user.userId}/password`,
-      { currentPassword, newPassword },
-    );
+    return this.http.patch<void>(`${this.base}/api/v1/auth/password`, {
+      currentPassword,
+      newPassword,
+    });
+  }
+
+  /**
+   * The self language door (spec 09b S2c): same shape as the password door —
+   * the token names the caller, so the URL carries no tenant or user id.
+   */
+  changeLocale(locale: AppLocale): Observable<void> {
+    return this.http.patch<void>(`${this.base}/api/v1/auth/locale`, { locale });
   }
 
   /** Stores a successful login/refresh pair; the cookie rotates server-side. */

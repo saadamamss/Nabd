@@ -116,6 +116,28 @@ describe('UsersPage', () => {
     expect(text).toContain('Ada Admin');
   });
 
+  // T2.14 (spec 09b S2c): self-language moved to the header/account door, so no
+  // per-row locale select — not even the viewer's own — is editable on this page.
+  it('disables every per-row locale select for a viewer, including their own row', async () => {
+    const { fixture, http } = setup(VIEWER_SESSION);
+    fixture.detectChanges();
+
+    http.expectOne('/api/v1/tenants/t1/users').flush(ROWS);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const triggers = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+        'tbody app-select .ui-select-trigger',
+      ),
+    ] as HTMLButtonElement[];
+
+    // One locale select per row (role cells are badges for a viewer); the second
+    // row IS the signed-in viewer.
+    expect(triggers.length).toBe(2);
+    expect(triggers.every((trigger) => trigger.disabled)).toBe(true);
+  });
+
   it('creates a person with the door’s body and refetches the list', async () => {
     const { fixture, http, page } = setup(ADMIN_SESSION);
     fixture.detectChanges();

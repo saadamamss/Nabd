@@ -109,7 +109,7 @@ describe('AuthService', () => {
 
     auth.changePassword('CorrectHorse1', 'GoodPass12').subscribe();
 
-    const request = http.expectOne('/api/v1/auth/t1/users/u1/password');
+    const request = http.expectOne('/api/v1/auth/password');
     expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual({
       currentPassword: 'CorrectHorse1',

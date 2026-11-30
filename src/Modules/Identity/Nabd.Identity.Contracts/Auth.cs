@@ -34,7 +34,14 @@ public interface IUserAuthentication
 
     Task<Result<Unit>> LogoutAsync(RefreshRequest request, CancellationToken ct = default);
 
-    Task<Result<Unit>> ChangePasswordAsync(CallerContext acting, Guid tenantId, Guid userId, ChangePasswordRequest request, CancellationToken ct = default);
+    /// <summary>
+    /// Self-service (spec 09b S2c): the caller changes THEIR OWN password. There is no
+    /// target parameter on purpose — the invariant is structural, not a comparison.
+    /// </summary>
+    Task<Result<Unit>> ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken ct = default);
+
+    /// <summary>The caller's own language preference, in either realm (spec 09b S2c).</summary>
+    Task<Result<Unit>> SetOwnLocaleAsync(Guid userId, string locale, CancellationToken ct = default);
 
     Task<Result<Unit>> RequestPasswordResetAsync(ResetPasswordRequest request, CancellationToken ct = default);
 

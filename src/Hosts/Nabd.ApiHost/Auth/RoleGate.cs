@@ -14,6 +14,8 @@ public static class Policies
     public const string Internal = "internal";
     /// <summary>P5 spec 03: an authenticated token that also names its tenant.</summary>
     public const string HubTenant = "hub_tenant";
+    /// <summary>P5 spec 09b S2c: the caller acting on THEIR OWN row — any authenticated realm.</summary>
+    public const string Self = "self";
 }
 
 // P1 spec 04 — THE policy registry (one definition, law #27): Program registers
@@ -31,7 +33,11 @@ public static class PolicyBook
             [Policies.Viewer] = ["viewer", "tenant_admin", "platform_admin"],
             [Policies.TenantAdmin] = ["tenant_admin", "platform_admin"],
             [Policies.PlatformAdmin] = ["platform_admin"],
-            [Policies.Internal] = []
+            [Policies.Internal] = [],
+            // An EMPTY ladder, not a missing entry: the book is the one registry, and
+            // RouteWallTests fact 4 asserts its keys. The self door is not a role; it is
+            // "you", and the service never accepts a target parameter to say otherwise.
+            [Policies.Self] = []
         };
 
     public static void Register(AuthorizationOptions options)
@@ -51,6 +57,11 @@ public static class PolicyBook
 
         // the internal wall: a requirement, not a role — the handler decides
         options.AddPolicy(Policies.Internal, p => p.AddRequirements(new InternalRequirement()));
+
+        // The empty ladder above is skipped by the loop, so the self wall needs its
+        // own explicit branch BEFORE that skip would matter: without it every [Self]
+        // door answers 500 (unknown policy), not 401.
+        options.AddPolicy(Policies.Self, p => p.RequireAuthenticatedUser());
 
         // P5 spec 03 (B6): the dashboard hub's tenant group is built from `tid`.
         // Refusing a tid-less token AT THE HANDSHAKE (401/403) is honest: the
@@ -76,6 +87,13 @@ public sealed class TenantAdminAttribute(string operation) : AuthorizeAttribute(
 
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class PlatformAdminAttribute(string operation) : AuthorizeAttribute(Policies.PlatformAdmin)
+{
+    public string Operation { get; } = operation;
+}
+
+/// <summary>P5 spec 09b S2c — the caller's own row, in either realm.</summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class SelfAttribute(string operation) : AuthorizeAttribute(Policies.Self)
 {
     public string Operation { get; } = operation;
 }

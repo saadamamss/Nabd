@@ -22,4 +22,15 @@ public static class Caller
 
         return new CallerContext(userId, tenantId, roles);
     }
+
+    /// <summary>
+    /// The caller's own id, in either realm (spec 09b S2c). No target, no tenant —
+    /// that is the point: a staff token has no `tid`, and a self door must still answer.
+    /// </summary>
+    public static Guid? SelfUserId(ClaimsPrincipal user)
+    {
+        var scope = user.FindFirst("scope")?.Value;
+        if (scope is not ("tenant" or "platform")) return null;
+        return Guid.TryParse(user.FindFirst("sub")?.Value, out var id) ? id : null;
+    }
 }

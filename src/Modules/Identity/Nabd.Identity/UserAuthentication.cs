@@ -188,12 +188,11 @@ public sealed class UserAuthentication : IUserAuthentication
         finally { await private_conn.DisposeAsync(); }
     }
 
-    public async Task<Result<Unit>> ChangePasswordAsync(CallerContext acting, Guid tenantId, Guid userId, ChangePasswordRequest request, CancellationToken ct = default)
+    public async Task<Result<Unit>> ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken ct = default)
     {
-
-        string? forbidden = PermissionMatrix.AssertSelf(acting, Operations.PasswordChange, tenantId, userId);
-        if (forbidden is not null) return Result<Unit>.Failure(forbidden);
-
+        // Self-service (spec 09b S2c): the caller's own row, in either realm. There is no
+        // tenant or target parameter to spoof — the self invariant is structural.
+        //
         // Two different facts, two different answers (spec 07 S1): a blank current
         // password is a credential denial (401, the login body); a null/short new
         // password is a rule violation (400 weak_password), exactly as reset-confirm
@@ -204,8 +203,6 @@ public sealed class UserAuthentication : IUserAuthentication
         if (request.NewPassword is null || request.NewPassword.Length < 8)
             return Result<Unit>.Failure(IdentityErrors.WeakPassword);
 
-        // S2b: user scope (the row is the caller's own; S2c drops the target parameters and
-        // the AssertSelf check with them). The WHERE still names the tenant: belt, not wall.
         var (conn, tx) = await _db.OpenUserScopeAsync(userId, ct);
 
         try
@@ -213,11 +210,10 @@ public sealed class UserAuthentication : IUserAuthentication
             string? stored = null;
 
             await using (var cmd = new NpgsqlCommand(
-                "SELECT password_hash FROM identity.users WHERE id = @u AND tenant_id = @t;", conn, tx
+                "SELECT password_hash FROM identity.users WHERE id = @u;", conn, tx
             ))
             {
                 cmd.Parameters.AddWithValue("u", userId);
-                cmd.Parameters.AddWithValue("t", tenantId);
 
                 await using var reader = await cmd.ExecuteReaderAsync(ct);
 
@@ -247,6 +243,37 @@ public sealed class UserAuthentication : IUserAuthentication
                 await cmd.ExecuteNonQueryAsync(ct);
 
             }
+
+            await tx.CommitAsync(ct);
+            return Result<Unit>.Success(Unit.Value);
+        }
+        catch
+        {
+            await tx.RollbackAsync(ct);
+            throw;
+        }
+        finally
+        {
+            await conn.DisposeAsync();
+        }
+    }
+
+    public async Task<Result<Unit>> SetOwnLocaleAsync(Guid userId, string locale, CancellationToken ct = default)
+    {
+        // Same rule as the tenant door (FR-06): only the two shipped locales.
+        if (locale is not ("ar" or "en"))
+            return Result<Unit>.Failure(IdentityErrors.InvalidLocale);
+
+        // User scope, WHERE id = @u only: a caller changes their own preference and
+        // cannot name anyone else's row (spec 09b S2c).
+        var (conn, tx) = await _db.OpenUserScopeAsync(userId, ct);
+        try
+        {
+            await using var cmd = new NpgsqlCommand(
+                "UPDATE identity.users SET locale = @l WHERE id = @u;", conn, tx);
+            cmd.Parameters.AddWithValue("l", locale);
+            cmd.Parameters.AddWithValue("u", userId);
+            await cmd.ExecuteNonQueryAsync(ct);
 
             await tx.CommitAsync(ct);
             return Result<Unit>.Success(Unit.Value);

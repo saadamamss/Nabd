@@ -271,22 +271,22 @@ public sealed class HttpWallTests : IClassFixture<PostgresFixture>, IDisposable
         // 7 chars with a correct current is 400 weak_password, a wrong current with
         // a legal new one is 401 invalid_credentials — and neither rotates anything
         var weakNew = await SendAsync(HttpMethod.Patch,
-            $"/api/v1/auth/{seed.T1}/users/{seed.U1Id}/password",
+            "/api/v1/auth/password",
             new { currentPassword = "CorrectHorse1!", newPassword = "Seven77" }, seed.U1Token);
         Assert.Equal(HttpStatusCode.BadRequest, weakNew.StatusCode);
         Assert.Contains(IdentityErrors.WeakPassword, await BodyAsync(weakNew));
 
         var wrongCurrent = await SendAsync(HttpMethod.Patch,
-            $"/api/v1/auth/{seed.T1}/users/{seed.U1Id}/password",
+            "/api/v1/auth/password",
             new { currentPassword = "TotallyWrong99", newPassword = "RotatedHorse22!" }, seed.U1Token);
         Assert.Equal(HttpStatusCode.Unauthorized, wrongCurrent.StatusCode);
         Assert.Contains(IdentityErrors.InvalidCredentials, await BodyAsync(wrongCurrent));
 
-        // auth half (spec 03): U1 rotates HIS OWN password (AssertSelf law —
-        // no user may rotate another's, the door takes the CALLER's id), 204 →
+        // auth half (spec 03; spec 09b S2c): U1 rotates HIS OWN password — the
+        // door takes the CALLER's id from the token, and no id rides the URL — 204 →
         // new password opens, old dies
         var change = await SendAsync(HttpMethod.Patch,
-            $"/api/v1/auth/{seed.T1}/users/{seed.U1Id}/password",
+            "/api/v1/auth/password",
             new { currentPassword = "CorrectHorse1!", newPassword = "RotatedHorse22!" }, seed.U1Token);
         Assert.Equal(HttpStatusCode.NoContent, change.StatusCode);
 

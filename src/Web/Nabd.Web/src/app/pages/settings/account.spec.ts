@@ -16,7 +16,7 @@ import { routes } from '../../app.routes';
 import { Shell } from '../../layout/shell/shell';
 import { AccountPage } from './account';
 
-const URL = '/api/v1/auth/t1/users/u1/password';
+const URL = '/api/v1/auth/password';
 
 const SESSION = {
   user: {

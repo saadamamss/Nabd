@@ -5,7 +5,16 @@ import { catchError, switchMap, throwError } from 'rxjs';
 import { NoticeService } from '../ui/notice.service';
 import { AuthService } from './auth.service';
 
-const AUTH_DOORS = ['/api/v1/auth/login', '/api/v1/auth/refresh', '/api/v1/auth/logout'];
+const AUTH_DOORS = [
+  '/api/v1/auth/login',
+  '/api/v1/auth/refresh',
+  '/api/v1/auth/logout',
+  // spec 09b S2c: the platform twin is a pre-auth lane too; without these a
+  // failed platform login would trigger a tenant refresh and a false redirect.
+  '/api/v1/platform/auth/login',
+  '/api/v1/platform/auth/refresh',
+  '/api/v1/platform/auth/logout',
+];
 
 /**
  * The password-change door. Its 401 is a *credential* answer (wrong current
@@ -13,7 +22,7 @@ const AUTH_DOORS = ['/api/v1/auth/login', '/api/v1/auth/refresh', '/api/v1/auth/
  * the PATCH, meet the same 401 and end the session with a false "session
  * expired" notice while the user is still perfectly signed in (spec 07, C1).
  */
-const CHANGE_DOOR = /\/api\/v1\/auth\/[^/]+\/users\/[^/]+\/password$/;
+const CHANGE_DOOR = /\/api\/v1\/auth\/password$/;
 
 function isChangeDoor(request: HttpRequest<unknown>): boolean {
   return request.method === 'PATCH' && CHANGE_DOOR.test(request.url);

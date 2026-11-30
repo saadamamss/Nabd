@@ -68,18 +68,18 @@ describe('LocaleService', () => {
   it('a language picked on the login page follows the user in and is saved to the account', () => {
     locale.toggle(); // signed out: applies immediately, nothing to PATCH yet
     expect(locale.locale()).toBe('ar');
-    http.expectNone('/api/v1/tenants/t1/users/u1/locale');
+    http.expectNone('/api/v1/auth/locale');
 
     auth.apply(SESSION);
     locale.adoptLoginLocale('en'); // the account says en; this tab just chose ar
 
-    const request = http.expectOne('/api/v1/tenants/t1/users/u1/locale');
+    const request = http.expectOne('/api/v1/auth/locale');
     expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual({ locale: 'ar' });
     expect(locale.locale()).toBe('ar');
     expect(document.documentElement.getAttribute('dir')).toBe('rtl');
 
-    request.flush({ userId: 'u1', tenantId: 't1', email: 'x', role: 'admin', locale: 'ar' });
+    request.flush(null, { status: 204, statusText: 'No Content' });
   });
 
   it('toggles and PATCHes the exact locale door with {locale}', () => {
@@ -88,13 +88,13 @@ describe('LocaleService', () => {
 
     locale.toggle();
 
-    const request = http.expectOne('/api/v1/tenants/t1/users/u1/locale');
+    const request = http.expectOne('/api/v1/auth/locale');
     expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual({ locale: 'ar' });
     expect(locale.locale()).toBe('ar');
     expect(document.documentElement.getAttribute('dir')).toBe('rtl');
 
-    request.flush({ userId: 'u1', tenantId: 't1', email: 'x', role: 'admin', locale: 'ar' });
+    request.flush(null, { status: 204, statusText: 'No Content' });
   });
 
   it('a failing PATCH keeps the chosen language and surfaces a localized error', () => {
@@ -103,7 +103,7 @@ describe('LocaleService', () => {
 
     locale.toggle();
 
-    const request = http.expectOne('/api/v1/tenants/t1/users/u1/locale');
+    const request = http.expectOne('/api/v1/auth/locale');
     request.flush({ code: 'identity:forbidden' }, { status: 403, statusText: 'Forbidden' });
 
     expect(locale.locale()).toBe('ar');

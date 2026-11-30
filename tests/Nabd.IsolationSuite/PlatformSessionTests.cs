@@ -355,4 +355,85 @@ public sealed class PlatformSessionTests : IClassFixture<PostgresFixture>, IDisp
         var viewerRefresh = await auth.RefreshAsync(new RefreshRequest(viewerLogin.Value.RefreshToken));
         Assert.True(viewerRefresh.IsSuccess, viewerRefresh.Error ?? "a colleague's logout must not kill this session");
     }
+
+    // ---- T2.7/T2.8 (S2c): the self doors touch only the caller -----------------
+
+    private async Task<(string Hash, string Locale)> RowAsync(Guid userId)
+    {
+        await using var conn = await _pg.Owner.OpenConnectionAsync();
+        await using var cmd = new NpgsqlCommand(
+            "SELECT password_hash, locale FROM identity.users WHERE id = @u", conn);
+        cmd.Parameters.AddWithValue("u", userId);
+        await using var reader = await cmd.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync(), "the row must exist");
+        return (reader.GetString(0), reader.GetString(1));
+    }
+
+    private async Task<Guid> CreateViewerAsync(TenantRegistrationResult tenant, string email)
+    {
+        var created = await new UserManagement(_pg.Db).CreateUserAsync(
+            new CallerContext(tenant.AdminUser.UserId, tenant.Tenant.TenantId, ["tenant_admin"]),
+            new NewUserRequest(tenant.Tenant.TenantId, email, "Self Viewer", "en", "ViewerPass11!", "viewer"));
+        Assert.True(created.IsSuccess, created.Error);
+        return created.Value.UserId;
+    }
+
+    [Fact]
+    public async Task the_self_password_door_changes_only_the_callers_hash()
+    {
+        var tenant = await RegisterAsync();
+        var adminId = tenant.AdminUser.UserId;
+        var otherId = await CreateViewerAsync(tenant, $"{Uid()}-other@wall.test");
+
+        var login = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
+            new { email = tenant.AdminUser.Email, password = "CorrectHorse1!" });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var token = JsonDocument.Parse(await BodyAsync(login)).RootElement
+            .GetProperty("accessToken").GetString()!;
+
+        var adminBefore = await RowAsync(adminId);
+        var otherBefore = await RowAsync(otherId);
+
+        var change = await SendAsync(HttpMethod.Patch, "/api/v1/auth/password",
+            new { currentPassword = "CorrectHorse1!", newPassword = "RotatedHorse22!" }, token);
+        Assert.Equal(HttpStatusCode.NoContent, change.StatusCode);
+
+        var adminAfter = await RowAsync(adminId);
+        var otherAfter = await RowAsync(otherId);
+        Assert.NotEqual(adminBefore.Hash, adminAfter.Hash);                     // the caller's hash changed
+        Assert.Equal(otherBefore.Hash, otherAfter.Hash);                        // BYTE-identical: no neighbour moved
+        Assert.Equal(otherBefore.Locale, otherAfter.Locale);
+    }
+
+    [Fact]
+    public async Task the_self_locale_door_changes_only_the_callers_locale()
+    {
+        var tenant = await RegisterAsync();
+        var adminId = tenant.AdminUser.UserId;
+        var viewerEmail = $"{Uid()}-viewer@wall.test";
+        var viewerId = await CreateViewerAsync(tenant, viewerEmail);
+
+        // A viewer uses the door directly: own language is not a role operation.
+        var login = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
+            new { email = viewerEmail, password = "ViewerPass11!" });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var token = JsonDocument.Parse(await BodyAsync(login)).RootElement
+            .GetProperty("accessToken").GetString()!;
+
+        var adminBefore = await RowAsync(adminId);
+
+        var change = await SendAsync(HttpMethod.Patch, "/api/v1/auth/locale",
+            new { locale = "ar" }, token);
+        Assert.Equal(HttpStatusCode.NoContent, change.StatusCode);
+
+        Assert.Equal("ar", (await RowAsync(viewerId)).Locale);
+        Assert.Equal(adminBefore.Locale, (await RowAsync(adminId)).Locale);
+
+        // Only the two shipped locales pass the door (FR-06).
+        var refused = await SendAsync(HttpMethod.Patch, "/api/v1/auth/locale",
+            new { locale = "fr" }, token);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains(IdentityErrors.InvalidLocale, await BodyAsync(refused));
+        Assert.Equal("ar", (await RowAsync(viewerId)).Locale);
+    }
 }
