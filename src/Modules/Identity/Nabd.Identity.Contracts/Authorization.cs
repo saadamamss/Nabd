@@ -41,6 +41,11 @@ public static class Operations
     // P5 spec 06 (F6/F9): the owner's fleet-wide read — platform_admin alone.
     // The door is [PlatformAdmin], so only that row may carry it.
     public const string FeedbackRead = "feedback.read";
+    // P5 spec 09b S4: the fleet-wide user manager's own ops. `.all` marks the
+    // crossing explicitly — no tenant op ever gains this shape (T3.8). S4a lands
+    // the first two; S4b adds role/locale/delete.
+    public const string UserListAll = "user.list.all";
+    public const string UserCreateAll = "user.create.all";
 }
 
 
@@ -80,6 +85,7 @@ public static class AuthorizationMatrix
         {
             Operations.TenantList, Operations.TenantDisable, Operations.TenantEnable,
             Operations.FeedbackRead,
+            Operations.UserListAll, Operations.UserCreateAll,
         },
     };
 

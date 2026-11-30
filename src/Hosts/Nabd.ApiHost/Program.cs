@@ -51,7 +51,11 @@ builder.Services.AddAuthorization(PolicyBook.Register);
 // P0: Assets' in-memory stub. P1/P2 swap implementations behind the same contracts.
 builder.Services.AddSingleton<IdentityDb>();
 builder.Services.AddSingleton<ITenantRegistration, TenantRegistration>();
-builder.Services.AddSingleton<IUserManagement, UserManagement>();
+// P5 spec 09b S4: one instance, two contracts — the tenant doors and the audited
+// platform door run the same bodies, so the two cannot drift apart.
+builder.Services.AddSingleton<UserManagement>();
+builder.Services.AddSingleton<IUserManagement>(sp => sp.GetRequiredService<UserManagement>());
+builder.Services.AddSingleton<IPlatformUsers>(sp => sp.GetRequiredService<UserManagement>());
 builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddSingleton<IUserAuthentication, UserAuthentication>();
 builder.Services.AddSingleton<IEmailSender, DevLogEmailSender>();

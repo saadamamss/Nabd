@@ -1,4 +1,6 @@
 using System.Data;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Nabd.Identity.Contracts;
 using Nabd.SharedKernel;
@@ -12,14 +14,23 @@ namespace Nabd.Identity;
 /// them real — this service must be safe even if layer 1 goes missing, the removal-drill promise).
 /// Caller context comes from verified JWT (never client-invented); tenant comes from the token.
 /// </summary>
-public sealed class UserManagement : IUserManagement
+// P5 spec 09b S4: one singleton, two contracts — the platform door calls the SAME cores
+// the tenant door calls, so "create a user" cannot mean two things in one house.
+public sealed class UserManagement : IUserManagement, IPlatformUsers
 {
     private static readonly string[] Locales = ["ar", "en"];  // FR-06's stored preference (UI at P5)
     private static readonly string[] RoleCodes = ["viewer", "tenant_admin", "platform_admin"]; // FR-03: 3 exactly
 
     private readonly IdentityDb _db;
+    private readonly ILogger<UserManagement> _log;
 
-    public UserManagement(IdentityDb db) => _db = db;
+    // The logger is optional so the suite's one-argument construction sites stay true;
+    // Program.cs injects the real one, and NullLogger only ever sees a test.
+    public UserManagement(IdentityDb db, ILogger<UserManagement>? log = null)
+    {
+        _db = db;
+        _log = log ?? NullLogger<UserManagement>.Instance;
+    }
 
     public async Task<Result<UserSnapshot>> CreateUserAsync(
         CallerContext acting, NewUserRequest request, CancellationToken ct = default)
@@ -28,6 +39,92 @@ public sealed class UserManagement : IUserManagement
         var forbidden = PermissionMatrix.Assert(acting, Operations.UserCreate, request.TargetTenantId);
         if (forbidden is not null) return Result<UserSnapshot>.Failure(forbidden);
 
+        return await CreateUserCoreAsync(request.TargetTenantId, request, ct);
+    }
+
+    // ---- the PLATFORM door (spec 09b S4a): audited lane, no tenant comparison ----------
+
+    public async Task<Result<PlatformUserPage>> ListUsersAsync(
+        PlatformCaller acting, string realm, int limit, int offset, CancellationToken ct = default)
+    {
+        var deny = PermissionMatrix.AssertPlatform(acting, Operations.UserListAll);
+        if (deny is not null)
+        {
+            PlatformAudit.Write(_log, acting, Operations.UserListAll, null, null, "denied");
+            return Result<PlatformUserPage>.Failure(deny);
+        }
+
+        var rows = new List<PlatformUserRow>();
+        long total = 0;
+
+        // The definer function re-derives the actor's authority itself (I5): no RLS wall
+        // is disarmed, and a wrong p_actor returns 0 rows rather than the fleet.
+        await using var conn = await _db.OpenPlatformConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand("""
+            SELECT user_id, tenant_id, tenant_name, email, display_name, locale,
+                   role_code, created_at, total
+              FROM identity.platform_list_users(@actor, @realm, @limit, @offset)
+            """, conn);
+        cmd.Parameters.AddWithValue("actor", acting.UserId);
+        cmd.Parameters.AddWithValue("realm", realm);
+        cmd.Parameters.AddWithValue("limit", limit);          // clamped in SQL, not here
+        cmd.Parameters.AddWithValue("offset", offset);
+
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            rows.Add(new PlatformUserRow(
+                reader.GetGuid(0),
+                reader.IsDBNull(1) ? null : reader.GetGuid(1),
+                reader.IsDBNull(2) ? null : reader.GetString(2),
+                reader.GetString(3),
+                reader.GetString(4),
+                reader.GetString(5),
+                reader.GetString(6),
+                reader.GetDateTime(7)));
+            total = reader.GetInt64(8);
+        }
+
+        PlatformAudit.Write(_log, acting, Operations.UserListAll, null, null, "listed");
+
+        return Result<PlatformUserPage>.Success(new PlatformUserPage(rows, total));
+    }
+
+    public async Task<Result<UserSnapshot>> CreateUserAsync(
+        PlatformCaller acting, PlatformNewUserRequest request, CancellationToken ct = default)
+    {
+        var deny = PermissionMatrix.AssertPlatform(acting, Operations.UserCreateAll);
+        if (deny is not null)
+        {
+            PlatformAudit.Write(_log, acting, Operations.UserCreateAll, request.TenantId, null, "denied");
+            return Result<UserSnapshot>.Failure(deny);
+        }
+
+        var result = await CreateUserCoreAsync(request.TenantId, new NewUserRequest(
+            TargetTenantId: request.TenantId,
+            Email: request.Email,
+            DisplayName: request.DisplayName,
+            Locale: request.Locale,
+            Password: request.Password,
+            RoleCode: request.RoleCode), ct);
+
+        // ONE line per crossing, success or refusal — and never `created` for a refusal.
+        // The audit is written AFTER the core so a rejected role/email is recorded as what
+        // it was (`denied`), not as a creation that did not happen.
+        PlatformAudit.Write(_log, acting, Operations.UserCreateAll, request.TenantId, result.IsSuccess ? result.Value.UserId : null,
+            result.IsSuccess ? "created" : "denied");
+
+        return result;
+    }
+
+    /// <summary>
+    /// The create body BOTH doors run after their own assert. The role whitelist, the
+    /// locale whitelist and the email/password checks live here once, so the platform
+    /// door cannot create what the tenant door cannot (T4.4's first wall).
+    /// </summary>
+    private async Task<Result<UserSnapshot>> CreateUserCoreAsync(
+        Guid tenantId, NewUserRequest request, CancellationToken ct)
+    {
         if (request.RoleCode is not ("viewer" or "tenant_admin"))
             return Result<UserSnapshot>.Failure(IdentityErrors.RoleUnknown); // only platform_admin exists as a code, but no caller may ASSIGN it here
         if (request.Locale is not ("ar" or "en"))
@@ -39,7 +136,7 @@ public sealed class UserManagement : IUserManagement
 
         var userId = Guid.NewGuid();
         var passwordHash = PasswordHasher.Hash(request.Password);
-        var (conn, tx) = await _db.OpenTenantScopeAsync(request.TargetTenantId, ct);
+        var (conn, tx) = await _db.OpenTenantScopeAsync(tenantId, ct);
         try
         {
             if (await ExistsAsync(conn, tx, "SELECT EXISTS(SELECT 1 FROM identity.users WHERE email = @v);", request.Email, ct))
@@ -50,7 +147,7 @@ public sealed class UserManagement : IUserManagement
                 VALUES (@id, @tenant, @email, @name, @locale, @hash)
                 """, conn, tx);
             cmd.Parameters.AddWithValue("id", userId);
-            cmd.Parameters.AddWithValue("tenant", request.TargetTenantId);
+            cmd.Parameters.AddWithValue("tenant", tenantId);
             cmd.Parameters.AddWithValue("email", request.Email);
             cmd.Parameters.AddWithValue("name", request.DisplayName);
             cmd.Parameters.AddWithValue("locale", request.Locale);
@@ -63,12 +160,12 @@ public sealed class UserManagement : IUserManagement
                 """, conn, tx);
             roleCmd.Parameters.AddWithValue("user", userId);
             roleCmd.Parameters.AddWithValue("role", request.RoleCode);
-            roleCmd.Parameters.AddWithValue("tenant", request.TargetTenantId);
+            roleCmd.Parameters.AddWithValue("tenant", tenantId);
             await roleCmd.ExecuteNonQueryAsync(ct);
 
             await tx.CommitAsync(ct);
             return Result<UserSnapshot>.Success(
-                new UserSnapshot(userId, request.TargetTenantId, request.Email, request.RoleCode, request.Locale,
+                new UserSnapshot(userId, tenantId, request.Email, request.RoleCode, request.Locale,
                     request.DisplayName));
         }
         catch (PostgresException ex) when (ex.SqlState == "23505")

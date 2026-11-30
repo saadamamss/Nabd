@@ -107,4 +107,14 @@ public sealed class IdentityDb
     {
         return await _dataSource.OpenConnectionAsync(ct);
     }
+
+    /// <summary>
+    /// The PLATFORM read lane (spec 09b S4): no GUC, because there is nothing to scope by —
+    /// a staff caller has no tenant, and the SECURITY DEFINER function re-derives its authority
+    /// from p_actor. Ordinary app identity, ordinary RLS: only the fixed function escapes the wall.
+    /// </summary>
+    public async Task<NpgsqlConnection> OpenPlatformConnectionAsync(CancellationToken ct = default)
+    {
+        return await _dataSource.OpenConnectionAsync(ct);
+    }
 }
