@@ -13,7 +13,7 @@ public sealed record RoleChanged(Guid TenantId, Guid UserId, string Role) : Inte
 /// every site fills it — the column is NOT NULL in 0001.
 /// </summary>
 public sealed record UserSnapshot(
-    Guid UserId, Guid TenantId, string Email, string Role, string Locale,
+    Guid UserId, Guid? TenantId, string Email, string Role, string Locale,
     string? DisplayName = null);
 
 public sealed record TenantSnapshot(Guid TenantId, string Name, bool IsActive);

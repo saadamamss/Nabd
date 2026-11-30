@@ -2,7 +2,12 @@ using Nabd.SharedKernel;
 
 namespace Nabd.Identity.Contracts;
 
-public sealed record LoginRequest(string Email, string Password, string? ClientIp = null);
+/// <remarks>
+/// <c>Realm</c> is decided by the ROUTE, never by the client: the customer controller hard-codes
+/// "tenant" and the platform controller hard-codes "platform" (spec 09b). The default keeps every
+/// existing caller compiling and is the customer realm, which is the only one this commit accepts.
+/// </remarks>
+public sealed record LoginRequest(string Email, string Password, string? ClientIp = null, string Realm = "tenant");
 
 public sealed record LoginResult(UserSnapshot User, string AccessToken, string RefreshToken);
 

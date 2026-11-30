@@ -34,7 +34,8 @@ public sealed class AuthController(IUserAuthentication auth, IWebHostEnvironment
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] JsonLogin body, CancellationToken ct)
     {
-        var result = await auth.LoginAsync(new LoginRequest(body.Email, body.Password, Request.HttpContext.Connection.RemoteIpAddress?.ToString()), ct);
+        // realm is the ROUTE's, never the body's: this door is the customer realm (spec 09b).
+        var result = await auth.LoginAsync(new LoginRequest(body.Email, body.Password, Request.HttpContext.Connection.RemoteIpAddress?.ToString(), "tenant"), ct);
         return result.IsSuccess ? Issue(result.Value) : Translate(result.Error!);
     }
 

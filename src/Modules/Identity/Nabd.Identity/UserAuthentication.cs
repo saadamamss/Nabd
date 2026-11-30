@@ -22,32 +22,47 @@ public sealed class UserAuthentication : IUserAuthentication
 
     public async Task<Result<LoginResult>> LoginAsync(LoginRequest request, CancellationToken ct = default)
     {
+        // S2a: this method accepts ONLY the customer realm. The platform realm arrives in S2b
+        // with the session that can hold a tenant-less user; until then any other value is the
+        // same generic denial, so this door cannot be used to probe for staff accounts.
+        if (request.Realm != "tenant") return Refuse(request);
+
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password)) return Refuse(request);
 
         LoginRow? user = null;
 
         await using (var conn = await _db.OpenPreAuthConnectionAsync(ct))
         {
-            await using var cmd = new NpgsqlCommand("SELECT user_id, tenant_id, password_hash FROM identity.find_login_user(@email)", conn);
+            await using var cmd = new NpgsqlCommand(
+                "SELECT user_id, tenant_id, password_hash FROM identity.find_login_user(@email, @realm)", conn);
 
             cmd.Parameters.AddWithValue("email", request.Email);
+            cmd.Parameters.AddWithValue("realm", "tenant");
             await using var reader = await cmd.ExecuteReaderAsync(ct);
 
             if (await reader.ReadAsync(ct))
             {
-                user = new LoginRow(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2));
+                user = new LoginRow(
+                    reader.GetGuid(0),
+                    reader.IsDBNull(1) ? null : reader.GetGuid(1),
+                    reader.IsDBNull(2) ? null : reader.GetString(2));
             }
         }
 
         if (user is null) return Refuse(request);
 
+        // Fail shut the other way too: the customer door only mints a tenant session. The SQL's
+        // realm filter already excluded a staff row; this is the second wall, not a re-check of it.
+        if (user.Value.TenantId is not { } tenantId) return Refuse(request);
+        if (user.Value.Hash is not { } hash) return Refuse(request);
+
         // The verify is the wrong-password burn itself: negated, it pays argon2id's
         // full cost before refusing (plan/07 §3 row 7 — no shortcuts in either lane).
-        if (!PasswordHasher.Verify(request.Password, user.Value.Hash)) return Refuse(request); // wrong-password IS a failure: the streak counts it (row 5)
+        if (!PasswordHasher.Verify(request.Password, hash)) return Refuse(request); // wrong-password IS a failure: the streak counts it (row 5)
 
         _throttle.RecordSuccess(ThrottleKey(request));
 
-        return await OpenSessionAsync(user.Value.UserId, user.Value.TenantId, ct);
+        return await OpenSessionAsync(user.Value.UserId, tenantId, ct);
     }
 
     public async Task<Result<LoginResult>> RefreshAsync(RefreshRequest request, CancellationToken ct = default)
@@ -425,7 +440,9 @@ public sealed class UserAuthentication : IUserAuthentication
         var token = new JwtSecurityToken(
             issuer: "nabd-identity",
             audience: "nabd-api",
-            claims: [new Claim("sub", userId.ToString()), new Claim("tid", tenantId.ToString()), new Claim("roles", role)],
+            // S2a mints the realm that is already true; S2b makes it conditional when a
+            // tenant-less staff token exists (scope=platform, and no tid at all).
+            claims: [new Claim("sub", userId.ToString()), new Claim("tid", tenantId.ToString()), new Claim("roles", role), new Claim("scope", "tenant")],
             notBefore: DateTime.UtcNow,
             expires: DateTime.UtcNow.AddMinutes(15),
             signingCredentials: creds
@@ -540,7 +557,7 @@ if (!active)
         return $"ip:{request.ClientIp ?? "unknown"}|account:{request.Email?.Trim().ToLowerInvariant()}";
     }
 
-    private readonly record struct LoginRow(Guid UserId, Guid TenantId, string Hash);
+    private readonly record struct LoginRow(Guid UserId, Guid? TenantId, string? Hash);
     private readonly record struct RefreshRow(Guid UserId, Guid TenantId, DateTimeOffset? RevokedAt, DateTimeOffset ExpiresAt);
     private readonly record struct RotatedRow(Guid UserId, Guid TenantId, DateTimeOffset? RevokedAt);
 }
