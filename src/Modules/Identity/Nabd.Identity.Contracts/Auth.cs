@@ -15,7 +15,12 @@ public sealed record RefreshRequest(string RefreshToken);
 
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 
-public sealed record ResetPasswordRequest(string Email, string? ClientIp = null);
+/// <remarks>
+/// The realm is the ROUTE's, exactly as <see cref="LoginRequest.Realm"/>: the customer door
+/// hard-codes "tenant", the platform door "platform". A staff row has no tenant and must still
+/// be resettable, or an invitation could never set a first password.
+/// </remarks>
+public sealed record ResetPasswordRequest(string Email, string? ClientIp = null, string Realm = "tenant");
 
 public sealed record ResetConfirmRequest(string Token, string NewPassword);
 

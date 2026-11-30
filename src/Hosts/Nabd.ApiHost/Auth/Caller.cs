@@ -11,7 +11,11 @@ public static class Caller
         var tid = user.FindFirst("tid")?.Value;
         var roles = user.FindAll("roles").Select(c => c.Value).ToArray();
 
+        // scope=tenant is the tenant lane saying so (spec 09b S2b): a platform token has no
+        // tid and a token minted before S2b has no scope — neither is a tenant caller, so
+        // both are refused here (401, never a half-built caller).
         if (sub is null || tid is null || roles.Length == 0
+            || user.FindFirst("scope")?.Value != "tenant"
             || !Guid.TryParse(sub, out var userId)
             || !Guid.TryParse(tid, out var tenantId))
             return null;   // fail-shut: a malformed claim set never becomes a caller

@@ -196,8 +196,10 @@ public sealed class PostgresFixture : IAsyncLifetime
     /// Spec 09b S1: one staff row (tenant_id NULL), created on the OWNER lane — RLS is the thing
     /// the facts test, not a thing to bypass in setup. Every S1–S6 staff fact reuses this shape
     /// rather than inventing its own; building a staff row five ways is how rigs drift.
+    /// <paramref name="password"/> null = the invited-but-unactivated shape (S5): the row exists,
+    /// the hash does not, so login must refuse until the platform reset sets one (T2.5).
     /// </summary>
-    public async Task<Guid> CreatePlatformAdminAsync(string email, string password)
+    public async Task<Guid> CreatePlatformAdminAsync(string email, string? password)
     {
         var id = Guid.NewGuid();
         await using var conn = await Owner.OpenConnectionAsync();
@@ -207,7 +209,7 @@ public sealed class PostgresFixture : IAsyncLifetime
             """, conn);
         cmd.Parameters.AddWithValue("id", id);
         cmd.Parameters.AddWithValue("email", email);
-        cmd.Parameters.AddWithValue("hash", PasswordHasher.Hash(password));
+        cmd.Parameters.AddWithValue("hash", password is null ? (object)DBNull.Value : PasswordHasher.Hash(password));
         await cmd.ExecuteNonQueryAsync();
         return id;
     }

@@ -141,13 +141,12 @@ public sealed class AuthWallTests(PostgresFixture pg) : IClassFixture<PostgresFi
     {
         var t = await RegisterAsync("k");
         var auth = NewAuth();
-        var tenantId = t.Tenant.TenantId;
         var userId = t.AdminUser.UserId;
 
-        // seed a row that was born dead (expiry in the past) — inside a real
-        // tenant scope, exactly like the service's own INSERT would run.
+        // seed a row that was born dead (expiry in the past) — inside the USER scope,
+        // exactly like the service's own INSERT after 0035 (the policy is user-walled).
         var deadToken = RefreshTokenMint.New();
-        var (conn, tx) = await pg.Db.OpenTenantScopeAsync(tenantId);
+        var (conn, tx) = await pg.Db.OpenUserScopeAsync(userId);
         try
         {
             await using (var cmd = new NpgsqlCommand(

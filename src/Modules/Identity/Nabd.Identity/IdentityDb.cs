@@ -7,8 +7,9 @@ namespace Nabd.Identity;
 /// The Identity room's only door to Postgres — and it opens as the APP, never the owner.
 /// Law chain: NFR-08 (12-factor, secrets from env) · plan/04 §10 (RLS bites apps, not owners)
 /// · P0 spike (owner roles SKIP row security silently — decorative walls) · NOTES fail-shut decision.
-/// The tenant discipline rides HERE: every scoped operation opens its transaction and sets
-/// app.current_tenant right after BEGIN (pool-reuse discipline from the P0 lessons).
+/// The scope discipline rides HERE: every scoped operation opens its transaction and sets
+/// app.current_tenant (or, for the session lane and self doors, app.current_user) right after
+/// BEGIN (pool-reuse discipline from the P0 lessons).
 /// </summary>
 public sealed class IdentityDb
 {
@@ -38,7 +39,7 @@ public sealed class IdentityDb
     {
         var conn = await _dataSource.OpenConnectionAsync(ct);
         var tx = await conn.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        await SetTenantAsync(conn, tenantId, ct);
+        await SetSettingAsync(conn, "app.current_tenant", tenantId.ToString(), ct);
         return (conn, tx);
     }
 
@@ -52,15 +53,53 @@ public sealed class IdentityDb
     {
         var conn = await _dataSource.OpenConnectionAsync(ct);
         var tx = await conn.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        await SetTenantAsync(conn, newTenantId, ct);
+        await SetSettingAsync(conn, "app.current_tenant", newTenantId.ToString(), ct);
         return (conn, tx);
     }
 
-    private static async Task SetTenantAsync(NpgsqlConnection conn, Guid tenantId, CancellationToken ct)
+    /// <summary>
+    /// Opens a USER-scoped transaction: BEGIN → SET LOCAL app.current_user.
+    /// The session lane (refresh/logout/reset) and every self-service door run here:
+    /// a staff account has no tenant to scope by, and a customer's own row must be
+    /// reachable without naming a tenant. Narrower than a tenant scope by design.
+    /// </summary>
+    public async Task<(NpgsqlConnection Conn, NpgsqlTransaction Tx)> OpenUserScopeAsync(
+        Guid userId, CancellationToken ct = default)
+    {
+        var conn = await _dataSource.OpenConnectionAsync(ct);
+        var tx = await conn.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        await SetSettingAsync(conn, "app.current_user", userId.ToString(), ct);
+        return (conn, tx);
+    }
+
+    /// <summary>
+    /// The LOGIN scope: one transaction that must see the tenant's own gate, the user's own
+    /// role row and the user's own tokens. app.current_user always; app.current_tenant only
+    /// when one exists. A user-only scope here reads is_active as 0 rows and disables every
+    /// tenant login (the identity.tenants policy is tenant-walled).
+    /// </summary>
+    public async Task<(NpgsqlConnection Conn, NpgsqlTransaction Tx)> OpenSessionScopeAsync(
+        Guid userId, Guid? tenantId, CancellationToken ct = default)
+    {
+        var conn = await _dataSource.OpenConnectionAsync(ct);
+        var tx = await conn.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        await SetSettingAsync(conn, "app.current_user", userId.ToString(), ct);
+        if (tenantId is { } tid)
+            await SetSettingAsync(conn, "app.current_tenant", tid.ToString(), ct);
+        return (conn, tx);
+    }
+
+    /// <summary>
+    /// The one GUC writer: set_config(name, value, is_local: true) inside the open
+    /// transaction, so the setting dies with it and never leaks across a pooled reuse.
+    /// </summary>
+    private static async Task SetSettingAsync(
+        NpgsqlConnection conn, string name, string value, CancellationToken ct)
     {
         await using var cmd = new NpgsqlCommand(
-            "SELECT set_config('app.current_tenant', @tid::text, true)", conn);
-        cmd.Parameters.AddWithValue("tid", tenantId);
+            "SELECT set_config(@name, @value, true)", conn);
+        cmd.Parameters.AddWithValue("name", name);
+        cmd.Parameters.AddWithValue("value", value);
         await cmd.ExecuteNonQueryAsync(ct);
     }
 

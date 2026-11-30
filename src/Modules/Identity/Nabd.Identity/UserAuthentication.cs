@@ -22,10 +22,11 @@ public sealed class UserAuthentication : IUserAuthentication
 
     public async Task<Result<LoginResult>> LoginAsync(LoginRequest request, CancellationToken ct = default)
     {
-        // S2a: this method accepts ONLY the customer realm. The platform realm arrives in S2b
-        // with the session that can hold a tenant-less user; until then any other value is the
-        // same generic denial, so this door cannot be used to probe for staff accounts.
-        if (request.Realm != "tenant") return Refuse(request);
+        // The realm is the ROUTE's, never the body's (spec 09b): the customer controller
+        // hard-codes "tenant", the platform controller "platform". Anything else is the same
+        // generic denial, so neither door can be used to probe the other realm's accounts.
+        var realm = request.Realm;
+        if (realm is not ("tenant" or "platform")) return Refuse(request);
 
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password)) return Refuse(request);
 
@@ -37,7 +38,7 @@ public sealed class UserAuthentication : IUserAuthentication
                 "SELECT user_id, tenant_id, password_hash FROM identity.find_login_user(@email, @realm)", conn);
 
             cmd.Parameters.AddWithValue("email", request.Email);
-            cmd.Parameters.AddWithValue("realm", "tenant");
+            cmd.Parameters.AddWithValue("realm", realm);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
 
             if (await reader.ReadAsync(ct))
@@ -51,9 +52,14 @@ public sealed class UserAuthentication : IUserAuthentication
 
         if (user is null) return Refuse(request);
 
-        // Fail shut the other way too: the customer door only mints a tenant session. The SQL's
-        // realm filter already excluded a staff row; this is the second wall, not a re-check of it.
-        if (user.Value.TenantId is not { } tenantId) return Refuse(request);
+        // Fail shut in BOTH directions: the customer door only mints a tenant session, the
+        // platform door only a tenant-less one. The SQL's realm filter already excluded the
+        // other row; this is the second wall, not a re-check of it.
+        if (realm == "tenant" && user.Value.TenantId is null) return Refuse(request);
+        if (realm == "platform" && user.Value.TenantId is not null) return Refuse(request);
+
+        // A staff row may exist before its invitation is accepted (S5/S6): no hash yet, so no
+        // login. It is the same denial as a wrong password, never an "activate me" oracle.
         if (user.Value.Hash is not { } hash) return Refuse(request);
 
         // The verify is the wrong-password burn itself: negated, it pays argon2id's
@@ -62,7 +68,7 @@ public sealed class UserAuthentication : IUserAuthentication
 
         _throttle.RecordSuccess(ThrottleKey(request));
 
-        return await OpenSessionAsync(user.Value.UserId, tenantId, ct);
+        return await OpenSessionAsync(user.Value.UserId, user.Value.TenantId, ct);
     }
 
     public async Task<Result<LoginResult>> RefreshAsync(RefreshRequest request, CancellationToken ct = default)
@@ -87,7 +93,7 @@ public sealed class UserAuthentication : IUserAuthentication
             if (await reader.ReadAsync(ct))
             {
                 row = new RefreshRow(
-                    reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2), reader.GetFieldValue<DateTimeOffset>(3)
+                    reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2), reader.GetFieldValue<DateTimeOffset>(3)
                 );
             }
         }
@@ -101,13 +107,15 @@ public sealed class UserAuthentication : IUserAuthentication
 
         if (row.Value.RevokedAt is not null)
         {
-            await RevokeAllSessionsAsync(row.Value.UserId, row.Value.TenantId, ct);
+            await RevokeAllSessionsAsync(row.Value.UserId, ct);
 
             return Result<LoginResult>.Failure(IdentityErrors.InvalidCredentials);
         }
 
         {
-            var (conn, tx) = await _db.OpenTenantScopeAsync(row.Value.TenantId, ct);
+            // The rotation runs in the USER scope (0035): per-user, not per-tenant. A staff
+            // session has no tenant to name, and one customer can never touch another's lease.
+            var (conn, tx) = await _db.OpenUserScopeAsync(row.Value.UserId, ct);
 
             try
             {
@@ -121,7 +129,7 @@ public sealed class UserAuthentication : IUserAuthentication
                 if (n != 1)
                 {
                     await tx.RollbackAsync(ct);
-                    await RevokeAllSessionsAsync(row.Value.UserId, row.Value.TenantId, ct);
+                    await RevokeAllSessionsAsync(row.Value.UserId, ct);
 
                     return Result<LoginResult>.Failure(IdentityErrors.InvalidCredentials);
                 }
@@ -157,7 +165,7 @@ public sealed class UserAuthentication : IUserAuthentication
             cmd.Parameters.AddWithValue("h", hash);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             if (await reader.ReadAsync(ct))
-                row = new RotatedRow(reader.GetGuid(0), reader.GetGuid(1),
+                row = new RotatedRow(reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetGuid(1),
                     reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2));
         }
 
@@ -165,7 +173,8 @@ public sealed class UserAuthentication : IUserAuthentication
             return Result<Unit>.Success(Unit.Value); // idempotent: dead/unknown = nothing to do
 
         // Logout revokes EXACTLY the presented session — the user's other devices stay alive.
-        var (private_conn, private_tx) = await _db.OpenTenantScopeAsync(row.Value.TenantId, ct);
+        // User scope: the row belongs to this user, in either realm.
+        var (private_conn, private_tx) = await _db.OpenUserScopeAsync(row.Value.UserId, ct);
         try
         {
             await using var cmd = new NpgsqlCommand(
@@ -195,7 +204,9 @@ public sealed class UserAuthentication : IUserAuthentication
         if (request.NewPassword is null || request.NewPassword.Length < 8)
             return Result<Unit>.Failure(IdentityErrors.WeakPassword);
 
-        var (conn, tx) = await _db.OpenTenantScopeAsync(tenantId, ct);
+        // S2b: user scope (the row is the caller's own; S2c drops the target parameters and
+        // the AssertSelf check with them). The WHERE still names the tenant: belt, not wall.
+        var (conn, tx) = await _db.OpenUserScopeAsync(userId, ct);
 
         try
         {
@@ -263,30 +274,34 @@ public sealed class UserAuthentication : IUserAuthentication
 
         if (band > 0) return Result<Unit>.Failure($"{IdentityErrors.LoginBackoff}:{band}");
 
-        Guid? userId = null, tenantId = null;
+        Guid? userId = null;
         string? locale = null;
 
         await using (var conn = await _db.OpenPreAuthConnectionAsync(ct))
         {
 
-            await using var cmd = new NpgsqlCommand("SELECT user_id, tenant_id, locale FROM identity.find_login_user(@email)", conn);
+            // Realm-keyed like login (S2b): a staff row has no tenant and must still be
+            // resettable — that is how an invitation sets its first password.
+            await using var cmd = new NpgsqlCommand("SELECT user_id, locale FROM identity.find_login_user(@email, @realm)", conn);
             cmd.Parameters.AddWithValue("email", email);
+            cmd.Parameters.AddWithValue("realm", request.Realm == "platform" ? "platform" : "tenant");
 
             await using var reader = await cmd.ExecuteReaderAsync(ct);
 
             if (await reader.ReadAsync(ct))
             {
                 userId = reader.GetGuid(0);
-                tenantId = reader.GetGuid(1);
-                locale = reader.GetString(2);
+                locale = reader.GetString(1);
             }
         }
 
-        if (userId is not null && tenantId is not null && locale is not null)
+        // No tenant guard: the user scope reaches a staff row (tenant-less) and a customer
+        // row alike. The realm filter above keeps the platform door off a customer account.
+        if (userId is not null && locale is not null)
         {           
             var presented = PasswordResetTokenMint.New();
 
-        var (tconn, tTx) = await _db.OpenTenantScopeAsync(tenantId.Value, ct);
+        var (tconn, tTx) = await _db.OpenUserScopeAsync(userId.Value, ct);
         try
         {
             await using var  insert = new NpgsqlCommand(""""
@@ -336,7 +351,7 @@ public sealed class UserAuthentication : IUserAuthentication
 
         var hash = PasswordResetTokenMint.Hash(presented);
 
-        (Guid UserId, Guid TenantId, DateTimeOffset ExpiresAt, DateTimeOffset? UsedAt)? row = null;
+        (Guid UserId, Guid? TenantId, DateTimeOffset ExpiresAt, DateTimeOffset? UsedAt)? row = null;
 
 
         await using (var conn = await _db.OpenPreAuthConnectionAsync(ct))
@@ -351,7 +366,7 @@ public sealed class UserAuthentication : IUserAuthentication
             {
                 row = (
                   reader.GetGuid(0),
-                  reader.GetGuid(1),
+                  reader.IsDBNull(1) ? null : reader.GetGuid(1),
                   reader.GetFieldValue<DateTimeOffset>(2),
                   reader.IsDBNull(3)? null : reader.GetFieldValue<DateTimeOffset>(3)
                 );
@@ -363,7 +378,9 @@ public sealed class UserAuthentication : IUserAuthentication
             return Result<Unit>.Failure(IdentityErrors.ResetTokenDead);
         }
 
-        var (tConn, tTx) = await _db.OpenTenantScopeAsync(row.Value.TenantId, ct);
+        // The token row already knows the user (confirm is realm-blind). User scope, so a
+        // staff first password can be set through the same lane.
+        var (tConn, tTx) = await _db.OpenUserScopeAsync(row.Value.UserId, ct);
         try
         {
             await using (var setPassword = new NpgsqlCommand(
@@ -414,9 +431,9 @@ public sealed class UserAuthentication : IUserAuthentication
     }
     // Helpers
 
-    private async Task RevokeAllSessionsAsync(Guid userId, Guid tenantId, CancellationToken ct)
+    private async Task RevokeAllSessionsAsync(Guid userId, CancellationToken ct)
     {
-        var (conn, tx) = await _db.OpenTenantScopeAsync(tenantId, ct);
+        var (conn, tx) = await _db.OpenUserScopeAsync(userId, ct);
         try
         {
             await using var cmd = new NpgsqlCommand(
@@ -429,7 +446,7 @@ public sealed class UserAuthentication : IUserAuthentication
         finally { await conn.DisposeAsync(); }
     }
 
-    private static string MintAccessToken(Guid userId, Guid tenantId, string role)
+    private static string MintAccessToken(Guid userId, Guid? tenantId, string role)
     {
         var hex = Environment.GetEnvironmentVariable("NABD_JWT_SECRET") ?? throw new InvalidOperationException("NABD_JWT_SECRET must be set (NFR-08: 12-factor).");
 
@@ -437,12 +454,27 @@ public sealed class UserAuthentication : IUserAuthentication
 
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
+        var claims = new List<Claim>
+        {
+            new("sub", userId.ToString()),
+            new("roles", role),
+        };
+
+        if (tenantId is { } tid)
+        {
+            claims.Add(new Claim("tid", tid.ToString()));
+            claims.Add(new Claim("scope", "tenant"));
+        }
+        else
+        {
+            // A staff token names no tenant at all: the absence of tid is the realm.
+            claims.Add(new Claim("scope", "platform"));
+        }
+
         var token = new JwtSecurityToken(
             issuer: "nabd-identity",
             audience: "nabd-api",
-            // S2a mints the realm that is already true; S2b makes it conditional when a
-            // tenant-less staff token exists (scope=platform, and no tid at all).
-            claims: [new Claim("sub", userId.ToString()), new Claim("tid", tenantId.ToString()), new Claim("roles", role), new Claim("scope", "tenant")],
+            claims: claims,
             notBefore: DateTime.UtcNow,
             expires: DateTime.UtcNow.AddMinutes(15),
             signingCredentials: creds
@@ -451,41 +483,51 @@ public sealed class UserAuthentication : IUserAuthentication
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    private async Task<Result<LoginResult>> OpenSessionAsync(Guid userId, Guid tenantId, CancellationToken ct)
+    private async Task<Result<LoginResult>> OpenSessionAsync(Guid userId, Guid? tenantId, CancellationToken ct)
     {
-        var (conn, tx) = await _db.OpenTenantScopeAsync(tenantId, ct);
+        // The LOGIN scope, not a user-only one: for a tenant it must still see the tenant's
+        // own gate and its user_roles row. Staff gets app.current_user alone (no tenant
+        // exists), which is why the platform branch skips the gate.
+        var (conn, tx) = await _db.OpenSessionScopeAsync(userId, tenantId, ct);
 
+        if (tenantId is { } gateTenant)
+        {
+            bool active;
+            await using (var gate = new NpgsqlCommand("SELECT is_active FROM identity.tenants WHERE id = @t", conn, tx))
+            {
+                gate.Parameters.AddWithValue("t", gateTenant);
+                var v = await gate.ExecuteScalarAsync(ct);
+                active = v is bool b && b;
+            }
 
-bool active = false;
-await using (var gate = new NpgsqlCommand("SELECT is_active FROM identity.tenants WHERE id = @t", conn, tx))
-{
-    gate.Parameters.AddWithValue("t", tenantId);
-    var v = await gate.ExecuteScalarAsync(ct);
-    active = v is bool b && b;
-}
-
-// spec 06 — the disabled-tenant gate. Placement is deliberate (phases/P1 spec 06):
-// AFTER password verify (wrong-password and disabled-tenant stay confusable to an
-// observer probing tenant state through password feedback), BEFORE token issue
-// (a disabled tenant's user leaves with NO session: no refresh, no access token).
-// The truth about the disable is visible server-side, never to the caller.
-if (!active)
-{
-    return Result<LoginResult>.Failure(IdentityErrors.TenantDisabled);
-}
+            // spec 06 — the disabled-tenant gate. Placement is deliberate (phases/P1 spec 06):
+            // AFTER password verify (wrong-password and disabled-tenant stay confusable to an
+            // observer probing tenant state through password feedback), BEFORE token issue
+            // (a disabled tenant's user leaves with NO session: no refresh, no access token).
+            // The truth about the disable is visible server-side, never to the caller.
+            if (!active)
+            {
+                return Result<LoginResult>.Failure(IdentityErrors.TenantDisabled);
+            }
+        }
 
         try
         {
-            string? email = null, locale = null, role = null, displayName = null;
+            string? email = null, locale = null, displayName = null;
+            string? role = null;
 
-            await using (var cmd = new NpgsqlCommand("""
-                SELECT u.email::text, u.display_name, u.locale, COALESCE(r.role_code,'viewer') FROM identity.users u
-                LEFT JOIN identity.user_roles r ON r.user_id = u.id AND r.tenant_id = u.tenant_id
-                WHERE u.id = @u AND u.tenant_id = @t
-                """, conn, tx))
+            if (tenantId is { } tid)
             {
+                // Tenant: exactly one role row, or refuse. The COALESCE('viewer') fallback is
+                // dead (S2b): a user with zero or two role rows is never silently minted.
+                await using var cmd = new NpgsqlCommand("""
+                    SELECT u.email::text, u.display_name, u.locale, r.role_code
+                      FROM identity.users u
+                      JOIN identity.user_roles r ON r.user_id = u.id AND r.tenant_id = u.tenant_id
+                     WHERE u.id = @u AND u.tenant_id = @t
+                    """, conn, tx);
                 cmd.Parameters.AddWithValue("u", userId);
-                cmd.Parameters.AddWithValue("t", tenantId);
+                cmd.Parameters.AddWithValue("t", tid);
 
                 await using var reader = await cmd.ExecuteReaderAsync(ct);
 
@@ -495,10 +537,33 @@ if (!active)
                     displayName = reader.GetString(1);
                     locale = reader.GetString(2);
                     role = reader.GetString(3);
+
+                    // A second row cannot exist (uq_user_roles_one_per_user), but if the
+                    // invariant is ever weakened the answer is a refusal, not first-match.
+                    if (await reader.ReadAsync(ct)) email = null;
+                }
+            }
+            else
+            {
+                // Platform: the role IS the realm. No tenant row, no tenant gate.
+                await using var cmd = new NpgsqlCommand("""
+                    SELECT email::text, display_name, locale FROM identity.users
+                     WHERE id = @u AND tenant_id IS NULL
+                    """, conn, tx);
+                cmd.Parameters.AddWithValue("u", userId);
+
+                await using var reader = await cmd.ExecuteReaderAsync(ct);
+
+                if (await reader.ReadAsync(ct))
+                {
+                    email = reader.GetString(0);
+                    displayName = reader.GetString(1);
+                    locale = reader.GetString(2);
+                    role = "platform_admin";
                 }
             }
 
-            if (email is null)
+            if (email is null || role is null)
             {
                 return Result<LoginResult>.Failure(IdentityErrors.InvalidCredentials);
             }
@@ -518,8 +583,8 @@ if (!active)
 
             return Result<LoginResult>.Success(new LoginResult(
 
-                User: new UserSnapshot(userId, tenantId, email, role!, locale!, displayName),
-                AccessToken: MintAccessToken(userId, tenantId, role!),
+                User: new UserSnapshot(userId, tenantId, email, role, locale!, displayName),
+                AccessToken: MintAccessToken(userId, tenantId, role),
                 RefreshToken: presented
             ));
         }
@@ -558,6 +623,6 @@ if (!active)
     }
 
     private readonly record struct LoginRow(Guid UserId, Guid? TenantId, string? Hash);
-    private readonly record struct RefreshRow(Guid UserId, Guid TenantId, DateTimeOffset? RevokedAt, DateTimeOffset ExpiresAt);
-    private readonly record struct RotatedRow(Guid UserId, Guid TenantId, DateTimeOffset? RevokedAt);
+    private readonly record struct RefreshRow(Guid UserId, Guid? TenantId, DateTimeOffset? RevokedAt, DateTimeOffset ExpiresAt);
+    private readonly record struct RotatedRow(Guid UserId, Guid? TenantId, DateTimeOffset? RevokedAt);
 }

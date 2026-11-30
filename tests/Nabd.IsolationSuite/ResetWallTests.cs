@@ -173,7 +173,9 @@ public sealed class ResetWallTests(PostgresFixture pg) : IClassFixture<PostgresF
         // expired → the SAME dead answer (no oracle for which wall fired)
         _ = await auth.RequestPasswordResetAsync(new ResetPasswordRequest(t.Email, "10.0.0.1"));
         var token = TokenOf(sender.Sent.Single());
-        var (xConn, xTx) = await pg.Db.OpenTenantScopeAsync(t.TenantId);
+        // 0035 made the reset-token wall USER-scoped: the row belongs to the user, not the
+        // tenant, so the seed must stand in the same scope the service writes it from.
+        var (xConn, xTx) = await pg.Db.OpenUserScopeAsync(t.Value.AdminUser.UserId);
         try
         {
             await using var expire = new NpgsqlCommand(

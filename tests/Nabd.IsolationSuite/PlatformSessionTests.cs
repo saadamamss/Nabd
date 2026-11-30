@@ -1,0 +1,358 @@
+namespace Nabd.IsolationSuite;
+
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Npgsql;
+using Nabd.Identity;
+using Nabd.Identity.Contracts;
+using Xunit;
+
+// P5 spec 09b S2b — the staff session lane (T2.2, T2.4–T2.6, T2.9–T2.12).
+//
+// Two layers, each proven where it lives: the DOOR facts (T2.2, T2.4, T2.10, T2.11) boot the
+// real host and speak HTTP; the SERVICE facts (T2.5, T2.6, T2.9, T2.12) drive the same
+// UserAuthentication the host resolves, with a capturing sender and per-test throttle, so the
+// session lane can be observed without the door's cookie ceremony. Seeds go through the real
+// registration door; a staff row comes from the fixture's one helper (tenant_id NULL).
+//
+// T2.1 (a tenant login is unchanged after 0035) stays in HttpWallTests: it is the fact that
+// catches a user-only LOGIN scope — the identity.tenants gate would read 0 rows and every
+// tenant login would answer tenant_disabled.
+
+public sealed class PlatformSessionTests : IClassFixture<PostgresFixture>, IDisposable
+{
+    private static string Uid() => Guid.NewGuid().ToString("N")[..12].ToLowerInvariant();
+
+    private readonly WebApplicationFactory<Program> _factory;
+    private readonly HttpClient _client;
+    private readonly PostgresFixture _pg;
+
+    public PlatformSessionTests(PostgresFixture pg)
+    {
+        _pg = pg;
+        _factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(b => b.UseEnvironment("Development"));
+        _client = _factory.CreateClient();
+    }
+
+    public void Dispose()
+    {
+        _client.Dispose();
+        _factory.Dispose();
+    }
+
+    // ---- seeds / helpers -------------------------------------------------------
+
+    private static readonly JsonSerializerOptions JsonWeb = new(JsonSerializerDefaults.Web);
+
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, string? bearer = null)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        if (body is not null)
+            request.Content = new StringContent(
+                JsonSerializer.Serialize(body, JsonWeb), Encoding.UTF8, "application/json");
+        if (bearer is not null)
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", bearer);
+        return await _client.SendAsync(request);
+    }
+
+    private async Task<string> BodyAsync(HttpResponseMessage response) =>
+        await response.Content.ReadAsStringAsync();
+
+    private async Task<TenantRegistrationResult> RegisterAsync()
+    {
+        var registration = new TenantRegistration(_pg.Db);
+        var result = await registration.RegisterTenantAsync(new RegisterTenantRequest(
+            Name: $"Session {Uid()}",
+            Slug: $"session-{Uid()}",
+            AdminEmail: $"{Uid()}-admin@wall.test",
+            AdminDisplayName: "Session Admin",
+            AdminPassword: "CorrectHorse1!",
+            AdminLocale: "en"));
+        Assert.True(result.IsSuccess, $"SETUP failed (registration): {result.Error}");
+        return result.Value;
+    }
+
+    private sealed class CapturingSender : IEmailSender
+    {
+        public List<EmailMessage> Sent { get; } = [];
+        public Task SendAsync(EmailMessage message, CancellationToken ct = default)
+        {
+            Sent.Add(message);
+            return Task.CompletedTask;
+        }
+    }
+
+    private UserAuthentication NewAuth(CapturingSender sender) =>
+        new(_pg.Db, new LoginThrottle(), sender);
+
+    // The reset template puts the link alone on its own line; the token is its last segment.
+    private static string TokenOf(EmailMessage mail)
+    {
+        var link = mail.BodyText
+            .Split('\n')
+            .Last(line => line.StartsWith("https://", StringComparison.Ordinal));
+        return link.Split('/').Last();
+    }
+
+    private static JwtPayload Payload(string accessToken) =>
+        new JwtSecurityTokenHandler().ReadJwtToken(accessToken).Payload;
+
+    private async Task<long> CountTokensVisibleAsync(Guid scopeUser, Guid otherUser)
+    {
+        var (conn, tx) = await _pg.Db.OpenUserScopeAsync(scopeUser);
+        try
+        {
+            await using var cmd = new NpgsqlCommand(
+                "SELECT count(*) FROM identity.refresh_tokens WHERE user_id = @u", conn, tx);
+            cmd.Parameters.AddWithValue("u", otherUser);
+            var count = (long)(await cmd.ExecuteScalarAsync())!;
+            await tx.RollbackAsync();
+            return count;
+        }
+        finally
+        {
+            await conn.DisposeAsync();
+        }
+    }
+
+    // ---- T2.2: the platform login mints a staff session -----------------------
+
+    [Fact]
+    public async Task a_platform_login_mints_scope_platform_with_no_tid_and_a_platform_cookie()
+    {
+        var email = $"staff-{Uid()}@wall.test";
+        const string password = "StaffHorse1!";
+        await _pg.CreatePlatformAdminAsync(email, password);
+
+        var login = await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/login",
+            new { email, password });
+
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var root = JsonDocument.Parse(await BodyAsync(login)).RootElement;
+        var user = root.GetProperty("user");
+
+        Assert.False(user.TryGetProperty("tenantId", out _));     // omitted: null, the realm itself
+        Assert.Equal("platform_admin", user.GetProperty("role").GetString());
+        Assert.Equal(email, user.GetProperty("email").GetString());
+        Assert.Equal("Platform Staff", user.GetProperty("displayName").GetString());
+
+        var payload = Payload(root.GetProperty("accessToken").GetString()!);
+        Assert.Equal("platform", payload["scope"]);
+        Assert.Equal("platform_admin", payload["roles"]);
+        Assert.False(payload.ContainsKey("tid"));                 // no tenant claim at all
+
+        // One cookie, and it is the platform one: the customer session must stay untouched.
+        var cookies = login.Headers.TryGetValues("Set-Cookie", out var values)
+            ? string.Join("\n", values)
+            : string.Empty;
+        Assert.Contains("nabd_platform_refresh=", cookies);
+        Assert.DoesNotContain("nabd_refresh=", cookies);
+    }
+
+    // ---- T2.4: the platform door never answers a customer email with a session --
+
+    [Fact]
+    public async Task the_platform_door_answers_a_customer_email_with_the_generic_denial()
+    {
+        var tenant = await RegisterAsync();
+
+        var login = await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/login",
+            new { email = tenant.AdminUser.Email, password = "CorrectHorse1!" });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+        var root = JsonDocument.Parse(await BodyAsync(login)).RootElement;
+        Assert.Equal(IdentityErrors.InvalidCredentials, root.GetProperty("code").GetString());
+        Assert.False(root.TryGetProperty("accessToken", out _));
+
+        var cookies = login.Headers.TryGetValues("Set-Cookie", out var values)
+            ? string.Join("\n", values)
+            : string.Empty;
+        Assert.DoesNotContain("nabd_platform_refresh=", cookies);
+    }
+
+    // ---- T2.5: an unactivated staff row, then the platform reset sets a password --
+
+    [Fact]
+    public async Task an_unactivated_staff_row_is_refused_until_the_platform_reset_sets_a_password()
+    {
+        var email = $"invited-{Uid()}@wall.test";
+        var id = await _pg.CreatePlatformAdminAsync(email, password: null);
+
+        await using (var conn = await _pg.Owner.OpenConnectionAsync())
+        await using (var probe = new NpgsqlCommand(
+            "SELECT password_hash IS NULL FROM identity.users WHERE id = @id", conn))
+        {
+            probe.Parameters.AddWithValue("id", id);
+            Assert.True((bool)(await probe.ExecuteScalarAsync())!, "setup: the invited row must have no hash");
+        }
+
+        var sender = new CapturingSender();
+        var auth = NewAuth(sender);
+
+        var refused = await auth.LoginAsync(new LoginRequest(email, "Whatever99!", "10.0.0.9", "platform"));
+        Assert.False(refused.IsSuccess);
+        Assert.Equal(IdentityErrors.InvalidCredentials, refused.Error);
+
+        var requested = await auth.RequestPasswordResetAsync(
+            new ResetPasswordRequest(email, "10.0.0.9", "platform"));
+        Assert.True(requested.IsSuccess, requested.Error);
+        var token = TokenOf(Assert.Single(sender.Sent));
+
+        var confirmed = await auth.ConfirmPasswordResetAsync(
+            new ResetConfirmRequest(token, "FreshStaff9!"));
+        Assert.True(confirmed.IsSuccess, confirmed.Error);
+
+        var opens = await auth.LoginAsync(new LoginRequest(email, "FreshStaff9!", "10.0.0.9", "platform"));
+        Assert.True(opens.IsSuccess, opens.Error ?? "the reset password must open the platform door");
+        Assert.Null(opens.Value.User.TenantId);
+        Assert.Equal("platform", Payload(opens.Value.AccessToken)["scope"]);
+    }
+
+    // ---- T2.6: platform refresh rotates; a replay still kills every session ----
+
+    [Fact]
+    public async Task platform_refresh_rotates_a_platform_session_and_replay_revokes_them_all()
+    {
+        var email = $"staff-{Uid()}@wall.test";
+        const string password = "StaffHorse1!";
+        await _pg.CreatePlatformAdminAsync(email, password);
+
+        var auth = NewAuth(new CapturingSender());
+
+        var login = await auth.LoginAsync(new LoginRequest(email, password, "10.0.0.10", "platform"));
+        Assert.True(login.IsSuccess, login.Error ?? "platform login refused");
+        var rt1 = login.Value.RefreshToken;
+
+        var first = await auth.RefreshAsync(new RefreshRequest(rt1));
+        Assert.True(first.IsSuccess, first.Error ?? "platform refresh refused");
+        Assert.NotEqual(rt1, first.Value.RefreshToken);
+        Assert.Null(first.Value.User.TenantId);
+        Assert.Equal("platform", Payload(first.Value.AccessToken)["scope"]);
+
+        // presenting the spent token is a replay: the honest one dies with it (revoke-all, per user)
+        var spent = await auth.RefreshAsync(new RefreshRequest(rt1));
+        Assert.False(spent.IsSuccess);
+        Assert.Equal(IdentityErrors.InvalidCredentials, spent.Error);
+
+        var honest = await auth.RefreshAsync(new RefreshRequest(first.Value.RefreshToken));
+        Assert.False(honest.IsSuccess);
+        Assert.Equal(IdentityErrors.InvalidCredentials, honest.Error);
+    }
+
+    // ---- T2.9: zero role rows is a refusal, not a silent viewer ---------------
+
+    [Fact]
+    public async Task a_tenant_user_with_no_role_rows_is_refused_at_login()
+    {
+        var tenant = await RegisterAsync();
+
+        await using (var conn = await _pg.Owner.OpenConnectionAsync())
+        await using (var strip = new NpgsqlCommand(
+            "DELETE FROM identity.user_roles WHERE user_id = @u", conn))
+        {
+            strip.Parameters.AddWithValue("u", tenant.AdminUser.UserId);
+            Assert.Equal(1, await strip.ExecuteNonQueryAsync());
+        }
+
+        var auth = NewAuth(new CapturingSender());
+        var login = await auth.LoginAsync(new LoginRequest(
+            tenant.AdminUser.Email, "CorrectHorse1!", "10.0.0.11"));
+
+        Assert.False(login.IsSuccess);
+        Assert.Equal(IdentityErrors.InvalidCredentials, login.Error);
+    }
+
+    // ---- T2.10: the platform reset door is realm-keyed and creates no oracle ---
+
+    [Fact]
+    public async Task a_platform_reset_for_a_customer_email_answers_204_and_creates_no_token()
+    {
+        var tenant = await RegisterAsync();
+
+        var reset = await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/reset-password",
+            new { email = tenant.AdminUser.Email });
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);   // same answer for every address
+
+        await using var conn = await _pg.Owner.OpenConnectionAsync();
+        await using var count = new NpgsqlCommand("""
+            SELECT count(*) FROM identity.password_reset_tokens r
+              JOIN identity.users u ON u.id = r.user_id
+             WHERE u.email = @e
+            """, conn);
+        count.Parameters.AddWithValue("e", tenant.AdminUser.Email);
+        Assert.Equal(0L, (long)(await count.ExecuteScalarAsync())!);
+    }
+
+    // ---- T2.11: logout is idempotent in both realms ---------------------------
+
+    [Fact]
+    public async Task logout_is_idempotent_in_both_realms()
+    {
+        var tenant = await RegisterAsync();
+
+        var customerLogin = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
+            new { email = tenant.AdminUser.Email, password = "CorrectHorse1!" });
+        Assert.Equal(HttpStatusCode.OK, customerLogin.StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await SendAsync(HttpMethod.Post, "/api/v1/auth/logout", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await SendAsync(HttpMethod.Post, "/api/v1/auth/logout", null)).StatusCode);
+
+        var staffEmail = $"staff-{Uid()}@wall.test";
+        await _pg.CreatePlatformAdminAsync(staffEmail, "StaffHorse1!");
+
+        var staffLogin = await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/login",
+            new { email = staffEmail, password = "StaffHorse1!" });
+        Assert.Equal(HttpStatusCode.OK, staffLogin.StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/logout", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/logout", null)).StatusCode);
+    }
+
+    // ---- T2.12: the session lane is per USER, not per tenant ------------------
+
+    [Fact]
+    public async Task a_session_scope_reaches_only_its_own_users_tokens_and_a_logout_spares_the_colleague()
+    {
+        var tenant = await RegisterAsync();
+        var adminId = tenant.AdminUser.UserId;
+        var tenantId = tenant.Tenant.TenantId;
+
+        var viewerEmail = $"{Uid()}-viewer@wall.test";
+        var created = await new UserManagement(_pg.Db).CreateUserAsync(
+            new CallerContext(adminId, tenantId, ["tenant_admin"]),
+            new NewUserRequest(tenantId, viewerEmail, "Session Viewer", "en", "ViewerPass11!", "viewer"));
+        Assert.True(created.IsSuccess, created.Error);
+        var viewerId = created.Value.UserId;
+
+        var auth = NewAuth(new CapturingSender());
+
+        var adminLogin = await auth.LoginAsync(new LoginRequest(tenant.AdminUser.Email, "CorrectHorse1!", "10.0.0.12"));
+        var viewerLogin = await auth.LoginAsync(new LoginRequest(viewerEmail, "ViewerPass11!", "10.0.0.12"));
+        Assert.True(adminLogin.IsSuccess, adminLogin.Error);
+        Assert.True(viewerLogin.IsSuccess, viewerLogin.Error);
+
+        // The DB wall itself: one user's scope cannot see the other's rows, same tenant or not.
+        Assert.Equal(0, await CountTokensVisibleAsync(adminId, viewerId));
+        Assert.Equal(0, await CountTokensVisibleAsync(viewerId, adminId));
+        Assert.Equal(1, await CountTokensVisibleAsync(adminId, adminId));
+
+        // And behaviourally: the admin's logout revokes the admin's lease only.
+        var loggedOut = await auth.LogoutAsync(new RefreshRequest(adminLogin.Value.RefreshToken));
+        Assert.True(loggedOut.IsSuccess, loggedOut.Error);
+
+        var adminRefresh = await auth.RefreshAsync(new RefreshRequest(adminLogin.Value.RefreshToken));
+        Assert.False(adminRefresh.IsSuccess);
+
+        var viewerRefresh = await auth.RefreshAsync(new RefreshRequest(viewerLogin.Value.RefreshToken));
+        Assert.True(viewerRefresh.IsSuccess, viewerRefresh.Error ?? "a colleague's logout must not kill this session");
+    }
+}
