@@ -10,7 +10,7 @@ namespace Nabd.ApiHost.Controllers;
 /// exactly one role). The realm is NEVER read from the request: this controller hard-codes
 /// "tenant", S5's admins controller hard-codes "platform" — one door per intent, and no
 /// client string can widen a query.
-/// S4a lands list + create; S4b adds role / locale / delete.
+/// S4a landed list + create; S4b completes the surface with role / locale / delete.
 /// </summary>
 [ApiController]
 [Route("api/v1/platform/users")]
@@ -42,6 +42,41 @@ public sealed class PlatformUsersController(IPlatformUsers users) : ControllerBa
 
         var result = await users.CreateUserAsync(caller, body with { TenantId = tenantId }, ct);
         return result.IsSuccess ? Ok(result.Value) : Translate(result.Error!);
+    }
+
+    [PlatformAdmin(Operations.UserRoleSetAll)]
+    [HttpPatch("{tenantId:guid}/{userId:guid}/role")]
+    public async Task<IActionResult> SetUserRole(
+        Guid tenantId, Guid userId, [FromBody] RoleChangeJson body, CancellationToken ct)
+    {
+        var caller = Caller.PlatformFromUser(User);
+        if (caller is null) return Unauthorized();
+
+        var result = await users.SetRoleAsync(caller, tenantId, userId, body.Role, ct);
+        return result.IsSuccess ? Ok(result.Value) : Translate(result.Error!);
+    }
+
+    [PlatformAdmin(Operations.UserLocaleSetAll)]
+    [HttpPatch("{tenantId:guid}/{userId:guid}/locale")]
+    public async Task<IActionResult> SetUserLocale(
+        Guid tenantId, Guid userId, [FromBody] LocaleUpdateJson body, CancellationToken ct)
+    {
+        var caller = Caller.PlatformFromUser(User);
+        if (caller is null) return Unauthorized();
+
+        var result = await users.SetLocaleAsync(caller, tenantId, userId, body.Locale, ct);
+        return result.IsSuccess ? Ok(result.Value) : Translate(result.Error!);
+    }
+
+    [PlatformAdmin(Operations.UserDeleteAll)]
+    [HttpDelete("{tenantId:guid}/{userId:guid}")]
+    public async Task<IActionResult> DeleteUser(Guid tenantId, Guid userId, CancellationToken ct)
+    {
+        var caller = Caller.PlatformFromUser(User);
+        if (caller is null) return Unauthorized();
+
+        var result = await users.DeleteUserAsync(caller, tenantId, userId, ct);
+        return result.IsSuccess ? NoContent() : Translate(result.Error!);
     }
 
     private IActionResult Translate(string error) => error switch

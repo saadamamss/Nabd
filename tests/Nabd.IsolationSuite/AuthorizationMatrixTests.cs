@@ -82,6 +82,7 @@ public sealed class AuthorizationMatrixTests
             Operations.TenantList, Operations.TenantDisable,
             Operations.TenantEnable, Operations.FeedbackRead,
             Operations.UserListAll, Operations.UserCreateAll,   // S4a
+            Operations.UserRoleSetAll, Operations.UserLocaleSetAll, Operations.UserDeleteAll, // S4b
         ];
 
         foreach (var op in EveryOperation())

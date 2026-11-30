@@ -42,7 +42,12 @@ public sealed class TenantRegistration : ITenantRegistration
         {
             if (await ExistsAsync(conn, tx, "SELECT EXISTS(SELECT 1 FROM identity.tenants WHERE slug = @v);", request.Slug, ct))
                 return Result<TenantRegistrationResult>.Failure(IdentityErrors.SlugTaken);
-            if (await ExistsAsync(conn, tx, "SELECT EXISTS(SELECT 1 FROM identity.users WHERE email = @v);", request.AdminEmail, ct))
+            // Realm-scoped (P5 spec 09b S4b, T4.8): a staff row (`tenant_id IS NULL`) may hold
+            // the same address as a customer. Matches uq_users_email_tenant's predicate, so the
+            // check and the index state the same rule.
+            if (await ExistsAsync(conn, tx,
+                "SELECT EXISTS(SELECT 1 FROM identity.users WHERE email = @v AND tenant_id IS NOT NULL);",
+                request.AdminEmail, ct))
                 return Result<TenantRegistrationResult>.Failure(IdentityErrors.EmailTaken);
 
             await using (var cmd = new NpgsqlCommand("""

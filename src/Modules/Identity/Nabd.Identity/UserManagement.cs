@@ -119,6 +119,56 @@ public sealed class UserManagement : IUserManagement, IPlatformUsers
         return result;
     }
 
+    public async Task<Result<UserSnapshot>> SetRoleAsync(
+        PlatformCaller acting, Guid tenantId, Guid userId, string roleCode, CancellationToken ct = default)
+    {
+        var deny = PermissionMatrix.AssertPlatform(acting, Operations.UserRoleSetAll);
+        if (deny is not null)
+        {
+            PlatformAudit.Write(_log, acting, Operations.UserRoleSetAll, tenantId, userId, "denied");
+            return Result<UserSnapshot>.Failure(deny);
+        }
+
+        var result = await SetUserRoleCoreAsync(tenantId, userId, roleCode, ct);
+        PlatformAudit.Write(_log, acting, Operations.UserRoleSetAll, tenantId, userId,
+            result.IsSuccess ? "role_set" : "denied");
+        return result;
+    }
+
+    public async Task<Result<UserSnapshot>> SetLocaleAsync(
+        PlatformCaller acting, Guid tenantId, Guid userId, string locale, CancellationToken ct = default)
+    {
+        var deny = PermissionMatrix.AssertPlatform(acting, Operations.UserLocaleSetAll);
+        if (deny is not null)
+        {
+            PlatformAudit.Write(_log, acting, Operations.UserLocaleSetAll, tenantId, userId, "denied");
+            return Result<UserSnapshot>.Failure(deny);
+        }
+
+        var result = await SetUserLocaleCoreAsync(tenantId, userId, locale, ct);
+        PlatformAudit.Write(_log, acting, Operations.UserLocaleSetAll, tenantId, userId,
+            result.IsSuccess ? "locale_set" : "denied");
+        return result;
+    }
+
+    // A platform delete is NOT a self-delete: the caller is staff (no tenant), the target is
+    // a customer. That is why the self-refusal lives in the tenant door above, not the core.
+    public async Task<Result<Unit>> DeleteUserAsync(
+        PlatformCaller acting, Guid tenantId, Guid userId, CancellationToken ct = default)
+    {
+        var deny = PermissionMatrix.AssertPlatform(acting, Operations.UserDeleteAll);
+        if (deny is not null)
+        {
+            PlatformAudit.Write(_log, acting, Operations.UserDeleteAll, tenantId, userId, "denied");
+            return Result<Unit>.Failure(deny);
+        }
+
+        var result = await DeleteUserCoreAsync(tenantId, userId, ct);
+        PlatformAudit.Write(_log, acting, Operations.UserDeleteAll, tenantId, userId,
+            result.IsSuccess ? "deleted" : "denied");
+        return result;
+    }
+
     /// <summary>
     /// The create body BOTH doors run after their own assert. The role whitelist, the
     /// locale whitelist and the email/password checks live here once, so the platform
@@ -141,7 +191,14 @@ public sealed class UserManagement : IUserManagement, IPlatformUsers
         var (conn, tx) = await _db.OpenTenantScopeAsync(tenantId, ct);
         try
         {
-            if (await ExistsAsync(conn, tx, "SELECT EXISTS(SELECT 1 FROM identity.users WHERE email = @v);", request.Email, ct))
+            // The check is REALM-SCOPED (P5 spec 09b S4b, T4.8): a staff row may hold the same
+            // address as a customer, so only CUSTOMER rows can make this address taken. It
+            // matches uq_users_email_tenant (`WHERE tenant_id IS NOT NULL`); RLS already hides
+            // the other realm on this connection — the predicate keeps the intent explicit if
+            // the policy or the connection ever changes.
+            if (await ExistsAsync(conn, tx,
+                "SELECT EXISTS(SELECT 1 FROM identity.users WHERE email = @v AND tenant_id IS NOT NULL);",
+                request.Email, ct))
                 return Result<UserSnapshot>.Failure(IdentityErrors.EmailTaken);
 
             await using var cmd = new NpgsqlCommand("""
@@ -234,8 +291,20 @@ public sealed class UserManagement : IUserManagement, IPlatformUsers
     public async Task<Result<UserSnapshot>> SetUserRoleAsync(
         CallerContext acting, UserRoleChangeRequest request, CancellationToken ct = default)
     {
-        var forbidden = PermissionMatrix.Assert(acting,Operations.UserRoleSet, request.TargetTenantId);
+        var forbidden = PermissionMatrix.Assert(acting, Operations.UserRoleSet, request.TargetTenantId);
         if (forbidden is not null) return Result<UserSnapshot>.Failure(forbidden);
+
+        return await SetUserRoleCoreAsync(request.TargetTenantId, request.TargetUserId, request.RoleCode, ct);
+    }
+
+    /// <summary>
+    /// The role body BOTH doors run (P5 spec 09b S4b): the whitelist and the last-admin
+    /// guard have ONE definition, so the platform lane cannot empty a tenant either.
+    /// </summary>
+    private async Task<Result<UserSnapshot>> SetUserRoleCoreAsync(
+        Guid tenantId, Guid userId, string roleCode, CancellationToken ct)
+    {
+        var request = new UserRoleChangeRequest(tenantId, userId, roleCode);
 
         if (request.RoleCode is not ("viewer" or "tenant_admin"))
             return Result<UserSnapshot>.Failure(IdentityErrors.RoleUnknown);
@@ -300,6 +369,15 @@ public sealed class UserManagement : IUserManagement, IPlatformUsers
             request.TargetTenantId);
         if (forbidden is not null) return Result<UserSnapshot>.Failure(forbidden);
 
+        return await SetUserLocaleCoreAsync(request.TargetTenantId, request.TargetUserId, request.Locale, ct);
+    }
+
+    /// <summary>The locale body BOTH doors run — the `ar|en` whitelist has one home.</summary>
+    private async Task<Result<UserSnapshot>> SetUserLocaleCoreAsync(
+        Guid tenantId, Guid userId, string locale, CancellationToken ct)
+    {
+        var request = new UserLocaleUpdateRequest(tenantId, userId, locale);
+
         if (request.Locale is not ("ar" or "en"))
             return Result<UserSnapshot>.Failure(IdentityErrors.InvalidLocale);
 
@@ -339,6 +417,17 @@ public sealed class UserManagement : IUserManagement, IPlatformUsers
         if (targetUserId == acting.UserId)
             return Result<Unit>.Failure(IdentityErrors.SelfDelete); // no admin removes themselves into a locked office
 
+        return await DeleteUserCoreAsync(targetTenantId, targetUserId, ct);
+    }
+
+    /// <summary>
+    /// The delete body BOTH doors run. The self-refusal is NOT here (S4b): from the platform
+    /// lane a staff caller deleting a customer is never a self-delete. The last-admin guard
+    /// stays here, so neither door can empty a tenant.
+    /// </summary>
+    private async Task<Result<Unit>> DeleteUserCoreAsync(
+        Guid targetTenantId, Guid targetUserId, CancellationToken ct)
+    {
         var (conn, tx) = await _db.OpenTenantScopeAsync(targetTenantId, ct);
         try
         {

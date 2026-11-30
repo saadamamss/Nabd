@@ -42,10 +42,13 @@ public static class Operations
     // The door is [PlatformAdmin], so only that row may carry it.
     public const string FeedbackRead = "feedback.read";
     // P5 spec 09b S4: the fleet-wide user manager's own ops. `.all` marks the
-    // crossing explicitly — no tenant op ever gains this shape (T3.8). S4a lands
-    // the first two; S4b adds role/locale/delete.
+    // crossing explicitly — no tenant op ever gains this shape (T3.8). The surface
+    // is complete as of S4b: five verbs, five ops, platform row only.
     public const string UserListAll = "user.list.all";
     public const string UserCreateAll = "user.create.all";
+    public const string UserRoleSetAll = "user.role.set.all";
+    public const string UserLocaleSetAll = "user.locale.set.all";
+    public const string UserDeleteAll = "user.delete.all";
 }
 
 
@@ -86,6 +89,7 @@ public static class AuthorizationMatrix
             Operations.TenantList, Operations.TenantDisable, Operations.TenantEnable,
             Operations.FeedbackRead,
             Operations.UserListAll, Operations.UserCreateAll,
+            Operations.UserRoleSetAll, Operations.UserLocaleSetAll, Operations.UserDeleteAll,
         },
     };
 

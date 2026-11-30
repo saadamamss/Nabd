@@ -25,7 +25,8 @@ public sealed record PlatformNewUserRequest(
 /// FR-04 across the fleet (owner ruling 2026-11-29 #6). Every method asserts
 /// <see cref="PermissionMatrix.AssertPlatform"/> first and writes ONE audit line,
 /// success or refusal.
-/// S4a lands list + create; S4b adds role / locale / delete and completes the surface.
+/// The surface is complete: list, create, role, locale, delete — the same five verbs
+/// FR-04 gives a tenant admin, each on the platform row's own `.all` op.
 /// </summary>
 public interface IPlatformUsers
 {
@@ -34,4 +35,15 @@ public interface IPlatformUsers
 
     Task<Result<UserSnapshot>> CreateUserAsync(
         PlatformCaller acting, PlatformNewUserRequest request, CancellationToken ct = default);
+
+    /// <summary>`viewer` or `tenant_admin` only; the last-admin guard lives in the shared core.</summary>
+    Task<Result<UserSnapshot>> SetRoleAsync(
+        PlatformCaller acting, Guid tenantId, Guid userId, string roleCode, CancellationToken ct = default);
+
+    Task<Result<UserSnapshot>> SetLocaleAsync(
+        PlatformCaller acting, Guid tenantId, Guid userId, string locale, CancellationToken ct = default);
+
+    /// <summary>Not a self-delete: the caller is staff and the target is a customer.</summary>
+    Task<Result<Unit>> DeleteUserAsync(
+        PlatformCaller acting, Guid tenantId, Guid userId, CancellationToken ct = default);
 }

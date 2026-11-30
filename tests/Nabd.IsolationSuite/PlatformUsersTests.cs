@@ -6,7 +6,8 @@ using Nabd.Identity.Contracts;
 using Npgsql;
 using Xunit;
 
-// P5 spec 09b S4a — the platform user manager, first two ops (list + create).
+// P5 spec 09b S4 — the platform user manager: S4a's list + create, S4b's role/locale/delete
+// and the realm-scoped email rule.
 //
 // T4.1/T4.3/T4.4/T4.9 speak through the real service on the real app lane; T4.2 calls
 // the definer function DIRECTLY with a customer id, because the fact is that the DB
@@ -277,5 +278,163 @@ public sealed class PlatformUsersTests(PostgresFixture pg) : IClassFixture<Postg
         Assert.True(page.IsSuccess, page.Error);
         Assert.Empty(page.Value.Items);                         // past the last row...
         Assert.Equal(trueTotal, page.Value.Total);              // ...and the count survives
+    }
+
+    // ---- T4.5: the last tenant_admin cannot be demoted, through the platform door ---------
+    // The guard moved WITH the body into the shared core, so the staff lane inherits the
+    // tenant lane's rule instead of re-implementing it (and getting it wrong).
+
+    [Fact]
+    public async Task demoting_the_last_tenant_admin_is_refused_and_a_second_admin_unlocks_it()
+    {
+        var a = await RegisterAsync("demote");
+        var staff = await StaffCallerAsync();
+        var log = new CapturingLog();
+        var svc = NewService(log);
+
+        var refused = await svc.SetRoleAsync(staff, a.TenantId, a.AdminUserId, "viewer");
+        Assert.False(refused.IsSuccess);
+        Assert.Equal(IdentityErrors.LastAdmin, refused.Error);
+        Assert.Equal(1L, await OwnerCountAsync(
+            "SELECT count(*) FROM identity.user_roles WHERE user_id = @u AND role_code = 'tenant_admin'",
+            ("u", a.AdminUserId)));
+
+        // ONE line, and it says denied — a refused demotion does not read as role_set.
+        Assert.Single(log.Lines);
+        Assert.Contains("action=user.role.set.all", log.Lines[0]);
+        Assert.Contains($"target_tenant={a.TenantId}", log.Lines[0]);
+        Assert.Contains($"target_user={a.AdminUserId}", log.Lines[0]);
+        Assert.Contains("outcome=denied", log.Lines[0]);
+
+        // the guard counts admins, not intent: a second tenant_admin makes the same call legal
+        var second = await svc.CreateUserAsync(staff, new PlatformNewUserRequest(
+            TenantId: a.TenantId, Email: $"second-admin-{Uid()}@wall.test",
+            DisplayName: "Second Admin", RoleCode: "tenant_admin", Password: "CorrectHorse1!"));
+        Assert.True(second.IsSuccess, second.Error);
+
+        var allowed = await svc.SetRoleAsync(staff, a.TenantId, a.AdminUserId, "viewer");
+        Assert.True(allowed.IsSuccess, allowed.Error);
+        Assert.Equal("viewer", allowed.Value.Role);
+        Assert.Contains("outcome=role_set", log.Lines[^1]);
+        Assert.Equal(1L, await OwnerCountAsync(
+            "SELECT count(*) FROM identity.user_roles WHERE user_id = @u AND role_code = 'viewer'",
+            ("u", a.AdminUserId)));
+    }
+
+    // ---- T4.6: delete refuses the last admin; another user goes with its sessions ---------
+
+    [Fact]
+    public async Task deleting_the_last_tenant_admin_is_refused_and_another_user_cascades_its_sessions()
+    {
+        var b = await RegisterAsync("delete-guard");
+        var staff = await StaffCallerAsync();
+        var svc = NewService();
+
+        var refused = await svc.DeleteUserAsync(staff, b.TenantId, b.AdminUserId);
+        Assert.False(refused.IsSuccess);
+        Assert.Equal(IdentityErrors.LastAdmin, refused.Error);
+        Assert.Equal(1L, await OwnerCountAsync(
+            "SELECT count(*) FROM identity.users WHERE id = @u", ("u", b.AdminUserId)));
+
+        var viewer = await svc.CreateUserAsync(staff, new PlatformNewUserRequest(
+            TenantId: b.TenantId, Email: $"victim-{Uid()}@wall.test",
+            DisplayName: "Victim", RoleCode: "viewer", Password: "CorrectHorse1!"));
+        Assert.True(viewer.IsSuccess, viewer.Error);
+
+        // a LIVE session — the delete must take it with the user (FK CASCADE, 0004)
+        await using (var conn = await pg.Owner.OpenConnectionAsync())
+        await using (var session = new NpgsqlCommand("""
+            INSERT INTO identity.refresh_tokens (user_id, token_hash, expires_at)
+            VALUES (@u, @h, now() + interval '7 days')
+            """, conn))
+        {
+            session.Parameters.AddWithValue("u", viewer.Value.UserId);
+            session.Parameters.AddWithValue("h", $"t4-6-{Uid()}");
+            await session.ExecuteNonQueryAsync();
+        }
+
+        var deleted = await svc.DeleteUserAsync(staff, b.TenantId, viewer.Value.UserId);
+        Assert.True(deleted.IsSuccess, deleted.Error);
+        Assert.Equal(0L, await OwnerCountAsync(
+            "SELECT count(*) FROM identity.users WHERE id = @u", ("u", viewer.Value.UserId)));
+        Assert.Equal(0L, await OwnerCountAsync(
+            "SELECT count(*) FROM identity.refresh_tokens WHERE user_id = @u", ("u", viewer.Value.UserId)));
+    }
+
+    // ---- T4.7: a STAFF row is unreachable through these doors (wrong realm) --------------
+    // The write runs on the tenant lane under RLS, so the staff row is invisible to every
+    // statement the core makes — the answer is user_not_found, not a 403 that confirms
+    // the id exists in another realm.
+
+    [Fact]
+    public async Task a_staff_row_is_unreachable_through_the_platform_user_doors()
+    {
+        var a = await RegisterAsync("realm-guard");
+        var staff = await StaffCallerAsync();
+        var peerStaffId = await pg.CreatePlatformAdminAsync($"peer-{Uid()}@wall.test", password: null);
+        var svc = NewService();
+
+        Assert.Equal(IdentityErrors.UserNotFound,
+            (await svc.SetRoleAsync(staff, a.TenantId, peerStaffId, "viewer")).Error);
+        Assert.Equal(IdentityErrors.UserNotFound,
+            (await svc.SetLocaleAsync(staff, a.TenantId, peerStaffId, "ar")).Error);
+        Assert.Equal(IdentityErrors.UserNotFound,
+            (await svc.DeleteUserAsync(staff, a.TenantId, peerStaffId)).Error);
+
+        Assert.Equal(1L, await OwnerCountAsync(
+            "SELECT count(*) FROM identity.users WHERE id = @u AND tenant_id IS NULL", ("u", peerStaffId)));
+    }
+
+    // ---- T4.8: one address, two realms — three legs through the real doors ---------------
+    // The check now filters `tenant_id IS NOT NULL`, which is the partial index's own
+    // predicate. RLS already hides the other realm on these connections, so this fact is a
+    // pin (the spec says so): it proves the RULE, and the index proves it survives a
+    // skipped check.
+
+    [Fact]
+    public async Task a_staff_email_does_not_block_a_customer_and_a_customer_duplicate_still_does()
+    {
+        var leg1Email = $"shared-{Uid()}@wall.test";
+        var leg2Email = $"door-{Uid()}@wall.test";
+        await pg.CreatePlatformAdminAsync(leg1Email, password: null);
+        await pg.CreatePlatformAdminAsync(leg2Email, password: null);
+
+        // leg 1 — public registration with a staff-held email creates the tenant + admin row
+        var registration = new TenantRegistration(pg.Db);
+        var registered = await registration.RegisterTenantAsync(new RegisterTenantRequest(
+            Name: "Shared email", Slug: $"shared-{Uid()}", AdminEmail: leg1Email,
+            AdminDisplayName: "Shared", AdminPassword: "CorrectHorse1!", AdminLocale: "en"));
+        Assert.True(registered.IsSuccess, registered.Error);
+        Assert.Equal(leg1Email, registered.Value.AdminUser.Email);
+
+        // leg 2 — the TENANT user door, same story in an existing tenant
+        var b = await RegisterAsync("door-two");
+        var tenantCaller = new CallerContext(b.AdminUserId, b.TenantId, ["tenant_admin"]);
+        var created = await NewService().CreateUserAsync(tenantCaller, new NewUserRequest(
+            TargetTenantId: b.TenantId, Email: leg2Email, DisplayName: "Tenant Door",
+            Locale: "en", Password: "CorrectHorse1!", RoleCode: "viewer"));
+        Assert.True(created.IsSuccess, created.Error);
+
+        // leg 3a — the SAME customer email twice is still refused by the check
+        var duplicate = await registration.RegisterTenantAsync(new RegisterTenantRequest(
+            Name: "Duplicate", Slug: $"dup-{Uid()}", AdminEmail: leg1Email,
+            AdminDisplayName: "Duplicate", AdminPassword: "CorrectHorse1!", AdminLocale: "en"));
+        Assert.False(duplicate.IsSuccess);
+        Assert.Equal(IdentityErrors.EmailTaken, duplicate.Error);
+
+        // leg 3b — and the index refuses it even if the check is skipped (owner lane)
+        var refusal = await Assert.ThrowsAsync<PostgresException>(async () =>
+        {
+            await using var conn = await pg.Owner.OpenConnectionAsync();
+            await using var cmd = new NpgsqlCommand("""
+                INSERT INTO identity.users (id, tenant_id, email, display_name, locale, password_hash)
+                VALUES (gen_random_uuid(), @t, @e, 'Duplicate', 'en', NULL)
+                """, conn);
+            cmd.Parameters.AddWithValue("t", b.TenantId);
+            cmd.Parameters.AddWithValue("e", leg1Email);
+            await cmd.ExecuteNonQueryAsync();
+        });
+        Assert.Equal("23505", refusal.SqlState);
+        Assert.Equal("uq_users_email_tenant", refusal.ConstraintName);
     }
 }
