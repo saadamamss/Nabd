@@ -194,13 +194,11 @@ public sealed class UserManagement : IUserManagement
     public async Task<Result<UserSnapshot>> SetUserLocaleAsync(
         CallerContext acting, UserLocaleUpdateRequest request, CancellationToken ct = default)
     {
-        // locale is self-service: a user changes THEIR OWN preference; tenant_admin changes
-        // anyone's INSIDE the tenant. Anything else is redesign tomorrow, not permissive code today.
-        string? forbidden = acting.UserId == request.TargetUserId
-            ? PermissionMatrix.AssertSelf(acting, Operations.UserLocaleSet,
-                request.TargetTenantId, request.TargetUserId)
-            : PermissionMatrix.Assert(acting, Operations.UserLocaleSetOthers,
-                request.TargetTenantId);
+        // P5 spec 09b S3: this door is OTHERS-only. Self-service has exactly one home
+        // (/api/v1/auth/locale), so there is one door per intent instead of two with
+        // different rules; AssertSelf is gone with its last caller.
+        var forbidden = PermissionMatrix.Assert(acting, Operations.UserLocaleSetOthers,
+            request.TargetTenantId);
         if (forbidden is not null) return Result<UserSnapshot>.Failure(forbidden);
 
         if (request.Locale is not ("ar" or "en"))

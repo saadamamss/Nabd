@@ -79,21 +79,19 @@ public sealed class PlatformFleetDoorTests : IClassFixture<PostgresFixture>, IDi
         return new Seat(root.GetProperty("accessToken").GetString()!);
     }
 
-    /// <summary>No door assigns platform_admin (FR-03), so the directory row is
-    /// made directly and the token is issued by a real login — as in
-    /// FeedbackReadDoorTests.</summary>
-    private async Task<Seat> PromoteAsync(Tenant tenant)
+    /// <summary>P5 spec 09b S3: a REAL staff row (tenant_id IS NULL) logs in through
+    /// the platform realm. 0036 forbids the old promoted tenant role.</summary>
+    private async Task<Seat> StaffLoginAsync()
     {
-        await using (var conn = await _pg.Owner.OpenConnectionAsync())
-        await using (var cmd = new NpgsqlCommand(
-            "UPDATE identity.user_roles SET role_code = 'platform_admin' WHERE user_id = @u AND tenant_id = @t",
-            conn))
-        {
-            cmd.Parameters.AddWithValue("u", tenant.AdminId);
-            cmd.Parameters.AddWithValue("t", tenant.Id);
-            Assert.Equal(1, await cmd.ExecuteNonQueryAsync());
-        }
-        return await LoginAsync(tenant.AdminEmail, tenant.AdminPassword);
+        var email = $"{Uid()}-staff@fleet-door.test";
+        await _pg.CreatePlatformAdminAsync(email, "StaffHorse1!");
+
+        var login = await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/login",
+            new { email, password = "StaffHorse1!" });
+        Assert.True(login.IsSuccessStatusCode, $"staff login → {(int)login.StatusCode}");
+
+        var root = JsonDocument.Parse(await login.Content.ReadAsStringAsync()).RootElement;
+        return new Seat(root.GetProperty("accessToken").GetString()!);
     }
 
     private async Task<Seat> CreateViewerAsync(Tenant tenant, Seat admin)
@@ -201,7 +199,7 @@ public sealed class PlatformFleetDoorTests : IClassFixture<PostgresFixture>, IDi
         var aAdmin = await LoginAsync(a.AdminEmail, a.AdminPassword);
         var bAdmin = await LoginAsync(b.AdminEmail, b.AdminPassword);
         var viewer = await CreateViewerAsync(a, aAdmin);
-        var platform = await PromoteAsync(a);
+        var platform = await StaffLoginAsync();
 
         // the wall before the shape: 401 no token, 403 tenant_admin, 403 viewer
         Assert.Equal(HttpStatusCode.Unauthorized,

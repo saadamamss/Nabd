@@ -21,17 +21,17 @@ public static class Policies
 // P1 spec 04 — THE policy registry (one definition, law #27): Program registers
 // from here, and RouteWallTests reads THIS table instead of its own copy — a
 // test-side duplicate could drift silently; a shared table cannot.
-// The ladder is wide→narrow: viewer (all roles) → tenant_admin (two) →
-// platform_admin (one). Wide doors only ever grant operations the matrix
-// double-checks in the service (RouteWallTests drift detector).
+// P5 spec 09b S3: TWO disjoint ladders, not one wide→narrow ladder. A token holds
+// one role, so it passes exactly one realm's doors; the matrix still double-checks
+// every operation the door admits (RouteWallTests drift detector).
 public static class PolicyBook
 {
     /// <summary>policy name → the roles whose JWT makes the door pass.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Admits =
         new Dictionary<string, string[]>
         {
-            [Policies.Viewer] = ["viewer", "tenant_admin", "platform_admin"],
-            [Policies.TenantAdmin] = ["tenant_admin", "platform_admin"],
+            [Policies.Viewer] = ["viewer", "tenant_admin"],
+            [Policies.TenantAdmin] = ["tenant_admin"],
             [Policies.PlatformAdmin] = ["platform_admin"],
             [Policies.Internal] = [],
             // An EMPTY ladder, not a missing entry: the book is the one registry, and
@@ -91,12 +91,12 @@ public sealed class PlatformAdminAttribute(string operation) : AuthorizeAttribut
     public string Operation { get; } = operation;
 }
 
-/// <summary>P5 spec 09b S2c — the caller's own row, in either realm.</summary>
+/// <summary>
+/// P5 spec 09b S2c — the caller's own row, in either realm. No operation name:
+/// self-service is not a role op, and S3 removed the constants that pretended it was.
+/// </summary>
 [AttributeUsage(AttributeTargets.Method)]
-public sealed class SelfAttribute(string operation) : AuthorizeAttribute(Policies.Self)
-{
-    public string Operation { get; } = operation;
-}
+public sealed class SelfAttribute() : AuthorizeAttribute(Policies.Self);
 
 
 // P2 spec 05 — the shared secret, read ONCE at startup, fail-shut: unconfigured

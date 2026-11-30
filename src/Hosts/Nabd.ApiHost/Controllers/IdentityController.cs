@@ -87,7 +87,8 @@ public sealed class IdentityController(ITenantRegistration registration, IUserMa
         return result.IsSuccess ? Ok(result.Value) : Translate(result.Error!);
     }
 
-    [Viewer(Operations.UserLocaleSet)]
+    // P5 spec 09b S3: others-only; the caller's own language is /api/v1/auth/locale.
+    [TenantAdmin(Operations.UserLocaleSetOthers)]
     [HttpPatch("{tenantId:guid}/users/{userId:guid}/locale")]
     public async Task<IActionResult> SetUserLocale(Guid tenantId, Guid userId, [FromBody] LocaleUpdateJson body, CancellationToken ct)
     {

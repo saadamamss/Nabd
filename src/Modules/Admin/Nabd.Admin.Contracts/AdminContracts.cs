@@ -57,16 +57,18 @@ public static class AdminErrors
 /// </summary>
 public interface IPlatformTenantAdmin
 {
-    Task<Result<IReadOnlyList<TenantFleetSnapshot>>> ListTenantsAsync(CallerContext acting, CancellationToken ct = default);
+    // P5 spec 09b S3: the audited lane's actor is a PlatformCaller — staff has no tenant,
+    // so there is no TenantContext to pass and nothing to compare against.
+    Task<Result<IReadOnlyList<TenantFleetSnapshot>>> ListTenantsAsync(PlatformCaller acting, CancellationToken ct = default);
 
-    Task<Result<Unit>> DisableTenantAsync(CallerContext acting, Guid targetTenantId, CancellationToken ct = default);
+    Task<Result<Unit>> DisableTenantAsync(PlatformCaller acting, Guid targetTenantId, CancellationToken ct = default);
 
-    Task<Result<Unit>> EnableTenantAsync(CallerContext acting, Guid targetTenantId, CancellationToken ct = default);
+    Task<Result<Unit>> EnableTenantAsync(PlatformCaller acting, Guid targetTenantId, CancellationToken ct = default);
 
     /// <summary>
     /// P5 spec 06 S3: the owner's fleet-wide read, newest first. Runs on the
     /// audited BYPASSRLS lane and reads `feedback.messages` directly — the Admin
     /// room takes no project reference to `Nabd.Feedback` (C9).
     /// </summary>
-    Task<Result<FeedbackFleetPage>> ListFeedbackAsync(CallerContext acting, int limit, CancellationToken ct = default);
+    Task<Result<FeedbackFleetPage>> ListFeedbackAsync(PlatformCaller acting, int limit, CancellationToken ct = default);
 }

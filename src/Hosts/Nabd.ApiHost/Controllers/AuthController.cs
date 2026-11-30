@@ -95,7 +95,7 @@ public sealed class AuthController(IUserAuthentication auth, IWebHostEnvironment
 
     // The self doors (spec 09b S2c): no tenant and no target in the URL. The id comes
     // from the caller's own token — a staff token has no tid, and must still answer.
-    [Self(Operations.PasswordChange)]
+    [Self]
     [HttpPatch("password")]
     public async Task<IActionResult> ChangePassword([FromBody] JsonPasswordChange body, CancellationToken ct)
     {
@@ -107,7 +107,7 @@ public sealed class AuthController(IUserAuthentication auth, IWebHostEnvironment
         return result.IsSuccess ? NoContent() : Translate(result.Error!); // Error! is the established controller-side contract (mirrors IdentityController)
     }
 
-    [Self(Operations.UserLocaleSet)]
+    [Self]
     [HttpPatch("locale")]
     public async Task<IActionResult> SetOwnLocale([FromBody] LocaleUpdateJson body, CancellationToken ct)
     {

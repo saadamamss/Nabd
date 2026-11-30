@@ -12,6 +12,13 @@ namespace Nabd.Identity.Contracts;
 /// </summary>
 public sealed record CallerContext(Guid UserId, Guid TenantId, IReadOnlyList<string> RoleCodes);
 
+/// <summary>
+/// Who is acting in the PLATFORM realm — verified by the auth layer, NEVER client-invented.
+/// There is deliberately no TenantId: a staff account has no tenant, and the absence is the
+/// type, not a nullable field every caller must remember to check (spec 09b, I2/I3).
+/// </summary>
+public sealed record PlatformCaller(Guid UserId, IReadOnlyList<string> RoleCodes);
+
 /// <summary>FR-01: register a tenant + its FIRST user (the tenant_admin) in one transaction.
 /// Plaintext password is accepted ONLY at this room boundary — argon2id hashing happens
 /// inside the room (plan/07 §3 row 1); no other room ever handles raw passwords.</summary>

@@ -151,7 +151,7 @@ public sealed class FeedbackDoorTests : IClassFixture<PostgresFixture>, IDisposa
     // ---- fact 1: anonymous 401, every authenticated role 201 ------------------
 
     [Fact]
-    public async Task anonymous_is_401_and_every_authenticated_role_may_submit()
+    public async Task anonymous_is_401_the_two_tenant_roles_may_submit_and_staff_is_403()
     {
         var tenant = await RegisterAsync();
         var admin = await LoginAsync(tenant.AdminEmail, tenant.AdminPassword);
@@ -167,26 +167,23 @@ public sealed class FeedbackDoorTests : IClassFixture<PostgresFixture>, IDisposa
             Body("tenant admin writes"), admin.Token);
         Assert.Equal(HttpStatusCode.Created, asAdmin.StatusCode);
 
-        // platform_admin: the matrix has no door that ASSIGNS the role (FR-03),
-        // so the suite makes the directory row itself — then logs in for real,
-        // which is how a token gets its single `roles` claim.
-        await using (var conn = await OwnerAsync())
-        {
-            await using var cmd = new NpgsqlCommand(
-                "UPDATE identity.user_roles SET role_code = 'platform_admin' WHERE user_id = @u AND tenant_id = @t",
-                conn);
-            cmd.Parameters.AddWithValue("u", admin.UserId);
-            cmd.Parameters.AddWithValue("t", tenant.Id);
-            Assert.Equal(1, await cmd.ExecuteNonQueryAsync());
-        }
-        await BackdateAsync(admin.UserId);    // the same user must pass the window again
-        var platform = await LoginAsync(tenant.AdminEmail, tenant.AdminPassword);
+        // P5 spec 09b S3: a staff token is a REAL tenant_id IS NULL row, logged in
+        // through the platform realm (0036 forbids the old promoted tenant role).
+        // The feedback door is [Viewer], the ladders are disjoint, so staff is 403
+        // and writes nothing — the crossing does not exist at this door.
+        var staffEmail = $"{Uid()}-staff@fb-door.test";
+        await _pg.CreatePlatformAdminAsync(staffEmail, "StaffHorse1!");
+        var staffLogin = await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/login",
+            new { email = staffEmail, password = "StaffHorse1!" });
+        Assert.Equal(HttpStatusCode.OK, staffLogin.StatusCode);
+        var staff = JsonDocument.Parse(await staffLogin.Content.ReadAsStringAsync())
+            .RootElement.GetProperty("accessToken").GetString()!;
 
-        var asPlatform = await SendAsync(HttpMethod.Post, "/api/v1/feedback",
-            Body("platform writes"), platform.Token);
-        Assert.Equal(HttpStatusCode.Created, asPlatform.StatusCode);
+        var asStaff = await SendAsync(HttpMethod.Post, "/api/v1/feedback",
+            Body("staff writes"), staff);
+        Assert.Equal(HttpStatusCode.Forbidden, asStaff.StatusCode);
 
-        Assert.Equal(3L, await CountAsync(tenant.Id));
+        Assert.Equal(2L, await CountAsync(tenant.Id));
     }
 
     // ---- facts 2 + 9: the stamp is not in the body; the answer is a receipt --

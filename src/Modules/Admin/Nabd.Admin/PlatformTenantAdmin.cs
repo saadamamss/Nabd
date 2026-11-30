@@ -17,9 +17,9 @@ public sealed class PlatformTenantAdmin : IPlatformTenantAdmin
         _log = log;
     }
 
-    public async Task<Result<IReadOnlyList<TenantFleetSnapshot>>> ListTenantsAsync(CallerContext acting, CancellationToken ct = default)
+    public async Task<Result<IReadOnlyList<TenantFleetSnapshot>>> ListTenantsAsync(PlatformCaller acting, CancellationToken ct = default)
     {
-        var deny = PermissionMatrix.Assert(acting, Operations.TenantList, acting.TenantId);
+        var deny = PermissionMatrix.AssertPlatform(acting, Operations.TenantList);
         if (deny is not null)
         {
             Audit(acting, "tenant.list", null, "denied");
@@ -79,9 +79,9 @@ public sealed class PlatformTenantAdmin : IPlatformTenantAdmin
     /// `identity.users` (no grant there, and a deleted author must survive).
     /// </summary>
     public async Task<Result<FeedbackFleetPage>> ListFeedbackAsync(
-        CallerContext acting, int limit, CancellationToken ct = default)
+        PlatformCaller acting, int limit, CancellationToken ct = default)
     {
-        var deny = PermissionMatrix.Assert(acting, Operations.FeedbackRead, acting.TenantId);
+        var deny = PermissionMatrix.AssertPlatform(acting, Operations.FeedbackRead);
         if (deny is not null)
         {
             Audit(acting, "feedback.list", null, "denied");
@@ -136,17 +136,17 @@ public sealed class PlatformTenantAdmin : IPlatformTenantAdmin
         return Result<FeedbackFleetPage>.Success(new FeedbackFleetPage(rows, total));
     }
 
-    public async Task<Result<Unit>> DisableTenantAsync(CallerContext acting, Guid targetTenantId, CancellationToken ct = default)
+    public async Task<Result<Unit>> DisableTenantAsync(PlatformCaller acting, Guid targetTenantId, CancellationToken ct = default)
     {
         return await SetTenantActiveAsync(acting, targetTenantId, isActive: false, action: "tenant.disable", ct);
     }
-    public async Task<Result<Unit>> EnableTenantAsync(CallerContext acting, Guid targetTenantId, CancellationToken ct = default)
+    public async Task<Result<Unit>> EnableTenantAsync(PlatformCaller acting, Guid targetTenantId, CancellationToken ct = default)
     {
         return await SetTenantActiveAsync(acting, targetTenantId, isActive: true, action: "tenant.enable", ct);
     }
-    public async Task<Result<Unit>> SetTenantActiveAsync(CallerContext acting, Guid targetTenantId, Boolean isActive, string action, CancellationToken ct)
+    public async Task<Result<Unit>> SetTenantActiveAsync(PlatformCaller acting, Guid targetTenantId, Boolean isActive, string action, CancellationToken ct)
     {
-        var deny = PermissionMatrix.Assert(acting, OperationOf(action), targetTenantId);
+        var deny = PermissionMatrix.AssertPlatform(acting, OperationOf(action));
         if (deny is not null)
         {
             Audit(acting, action, targetTenantId, "denied");
@@ -176,18 +176,19 @@ public sealed class PlatformTenantAdmin : IPlatformTenantAdmin
     // (plan/07 §9: Admin actions = tenant enable/disable + EVERY admin-module
     // query; retention 400 days — that is P6 ops config, not code.)
     // Fields exactly per the spec sentence: who (actor sub), crossing-from
-    // (actor tenant + roles), target-tenant, what (action), when (log ts).
+    // (roles), target-tenant, what (action), when (log ts). A staff actor has no
+    // tenant, so actor_tenant prints `-` — an empty guid would be a lie.
     // Tokens/secrets NEVER enter these lines (§9 rule: no secrets in logs).
-    private void Audit(CallerContext acting, string action, Guid? targetTenantId, string outcome) =>
+    private void Audit(PlatformCaller acting, string action, Guid? targetTenantId, string outcome) =>
         _log.LogInformation(
             "admin.audit actor={Actor} actor_tenant={ActorTenant} roles={Roles} action={Action} target_tenant={Target} outcome={Outcome}",
-            acting.UserId, acting.TenantId,
+            acting.UserId, "-",
             string.Join('+', acting.RoleCodes),
             action, targetTenantId, outcome);
 
     // C8: the default arm THROWS. It used to fall back to TenantList, which made
-    // a forgotten case pass silently (platform_admin holds both). Only the two
-    // write actions reach this map; a third name is a programming error, loudly.
+    // a forgotten case pass silently. Only the two write actions reach this map;
+    // a third name is a programming error, loudly.
     private static string OperationOf(string action) => action switch
     {
         "tenant.disable" => Operations.TenantDisable,

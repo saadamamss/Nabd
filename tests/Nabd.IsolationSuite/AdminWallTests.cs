@@ -46,13 +46,17 @@ public sealed class AdminWallTests(PostgresFixture pg) : IClassFixture<PostgresF
         return new Reg(result.Value, email, "CorrectHorse1!");
     }
 
-    // The platform caller is a CLAIM truth here, like the JWT would produce it:
-    // CallerContext(userId, tenantId, roles) — the same shape Caller.FromUser yields.
-    private static CallerContext PlatformCaller(Reg r) =>
-        new(r.AdminUserId, r.TenantId, ["platform_admin"]);
+    // P5 spec 09b S3: a REAL staff caller — a tenant_id IS NULL directory row, carried
+    // as the PlatformCaller record (no tenant field). The old promoted tenant row is
+    // forbidden by 0036's CHECK, and the type would no longer hold it anyway.
+    private async Task<PlatformCaller> StaffCallerAsync()
+    {
+        var id = await pg.CreatePlatformAdminAsync($"staff-{Uid()}@wall.test", password: null);
+        return new PlatformCaller(id, ["platform_admin"]);
+    }
 
-    private static CallerContext RoleCaller(Reg r, string role) =>
-        new(r.AdminUserId, r.TenantId, [role]);
+    private static PlatformCaller RoleCaller(Reg r, string role) =>
+        new(r.AdminUserId, [role]);
 
     private PlatformTenantAdmin NewAdmin(ILogger<PlatformTenantAdmin>? log = null) =>
         new(pg.Admin, log ?? NullLogger<PlatformTenantAdmin>.Instance);
@@ -191,7 +195,7 @@ public sealed class AdminWallTests(PostgresFixture pg) : IClassFixture<PostgresF
         var b = await RegisterAsync("fleet-b");
         var admin = NewAdmin();
 
-        var fleet = await admin.ListTenantsAsync(PlatformCaller(a));
+        var fleet = await admin.ListTenantsAsync(await StaffCallerAsync());
         Assert.True(fleet.IsSuccess, fleet.Error);
         Assert.True(fleet.Value.Count >= 2, $"admin lane saw {fleet.Value.Count} tenants");
         Assert.Contains(fleet.Value, t => t.TenantId == b.TenantId);   // a cross-fleet row, by ID
@@ -217,7 +221,7 @@ public sealed class AdminWallTests(PostgresFixture pg) : IClassFixture<PostgresF
         var t = await RegisterAsync("gate");
         var admin = NewAdmin();
 
-        var disabled = await admin.DisableTenantAsync(PlatformCaller(t), t.TenantId);
+        var disabled = await admin.DisableTenantAsync(await StaffCallerAsync(), t.TenantId);
         Assert.True(disabled.IsSuccess, disabled.Error);
 
         var auth = new UserAuthentication(pg.Db, new LoginThrottle(), new CapturingAuthSender());
@@ -243,9 +247,11 @@ public sealed class AdminWallTests(PostgresFixture pg) : IClassFixture<PostgresF
         var t = await RegisterAsync("reopen");
         var admin = NewAdmin();
 
-        _ = await admin.DisableTenantAsync(PlatformCaller(t), t.TenantId);
+        var staff = await StaffCallerAsync();
 
-        var enabled = await admin.EnableTenantAsync(PlatformCaller(t), t.TenantId);
+        _ = await admin.DisableTenantAsync(staff, t.TenantId);
+
+        var enabled = await admin.EnableTenantAsync(staff, t.TenantId);
         Assert.True(enabled.IsSuccess, enabled.Error);
 
         var auth = new UserAuthentication(pg.Db, new LoginThrottle(), new CapturingAuthSender());
@@ -253,7 +259,7 @@ public sealed class AdminWallTests(PostgresFixture pg) : IClassFixture<PostgresF
         Assert.True(open.IsSuccess, open.Error);   // the gate is OPEN again after enable
 
         var ghost = new Guid("ffffffff-ffff-ffff-ffff-ffffffffffff");
-        var absent = await admin.DisableTenantAsync(PlatformCaller(t), ghost);
+        var absent = await admin.DisableTenantAsync(staff, ghost);
         Assert.False(absent.IsSuccess);
         Assert.Equal(IdentityErrors.TenantNotFound, absent.Error);
     }
@@ -289,7 +295,7 @@ public sealed class AdminWallTests(PostgresFixture pg) : IClassFixture<PostgresF
         var log = new CapturingLog();
         var admin = NewAdmin(log);
 
-        var platform = PlatformCaller(t);
+        var platform = await StaffCallerAsync();
         _ = await admin.ListTenantsAsync(platform);
         _ = await admin.DisableTenantAsync(platform, t.TenantId);
 
@@ -298,7 +304,7 @@ public sealed class AdminWallTests(PostgresFixture pg) : IClassFixture<PostgresF
         var list = log.Lines[0];
         Assert.Contains("admin.audit", list);
         Assert.Contains("action=tenant.list", list);
-        Assert.Contains($"actor={t.AdminUserId}", list);          // who
+        Assert.Contains($"actor={platform.UserId}", list);         // who
         Assert.Contains($"roles=platform_admin", list);           // crossing-from
         Assert.Matches(@$"listed=\d+", list);
 
@@ -327,7 +333,7 @@ public sealed class AdminWallTests(PostgresFixture pg) : IClassFixture<PostgresF
         for (var i = 0; i < 3; i++)
             await ReadingAsync(a.TenantId, device, DateTimeOffset.UtcNow.AddMinutes(-5 - i));
 
-        var fleet = await NewAdmin().ListTenantsAsync(PlatformCaller(a));
+        var fleet = await NewAdmin().ListTenantsAsync(await StaffCallerAsync());
         Assert.True(fleet.IsSuccess, fleet.Error);
 
         var rowA = fleet.Value.Single(t => t.TenantId == a.TenantId);
@@ -357,7 +363,7 @@ public sealed class AdminWallTests(PostgresFixture pg) : IClassFixture<PostgresF
         // credential under it still counts — "credentials the tenant holds".
         _ = await DeviceAsync(t.TenantId, archived);
 
-        var fleet = await NewAdmin().ListTenantsAsync(PlatformCaller(t));
+        var fleet = await NewAdmin().ListTenantsAsync(await StaffCallerAsync());
         Assert.True(fleet.IsSuccess, fleet.Error);
         var row = fleet.Value.Single(r => r.TenantId == t.TenantId);
 
@@ -376,7 +382,7 @@ public sealed class AdminWallTests(PostgresFixture pg) : IClassFixture<PostgresF
         await ReadingAsync(t.TenantId, device, DateTimeOffset.UtcNow.AddHours(-23)); // inside
         await ReadingAsync(t.TenantId, device, DateTimeOffset.UtcNow.AddMinutes(-2)); // live hour
 
-        var fleet = await NewAdmin().ListTenantsAsync(PlatformCaller(t));
+        var fleet = await NewAdmin().ListTenantsAsync(await StaffCallerAsync());
         Assert.True(fleet.IsSuccess, fleet.Error);
         var row = fleet.Value.Single(r => r.TenantId == t.TenantId);
 
@@ -398,7 +404,8 @@ public sealed class AdminWallTests(PostgresFixture pg) : IClassFixture<PostgresF
         var login = await auth.LoginAsync(new LoginRequest(t.Email, t.Password, "10.0.3.1"));
         Assert.True(login.IsSuccess, login.Error);
 
-        Assert.True((await admin.DisableTenantAsync(PlatformCaller(t), t.TenantId)).IsSuccess);
+        var staff = await StaffCallerAsync();
+        Assert.True((await admin.DisableTenantAsync(staff, t.TenantId)).IsSuccess);
 
         var refused = await auth.RefreshAsync(new RefreshRequest(login.Value.RefreshToken));
         Assert.False(refused.IsSuccess);
@@ -410,7 +417,7 @@ public sealed class AdminWallTests(PostgresFixture pg) : IClassFixture<PostgresF
         Assert.False(burned.IsSuccess);
         Assert.Equal(IdentityErrors.InvalidCredentials, burned.Error);
 
-        Assert.True((await admin.EnableTenantAsync(PlatformCaller(t), t.TenantId)).IsSuccess);
+        Assert.True((await admin.EnableTenantAsync(staff, t.TenantId)).IsSuccess);
         var again = await auth.LoginAsync(new LoginRequest(t.Email, t.Password, "10.0.3.2"));
         Assert.True(again.IsSuccess, again.Error);   // enable restores the door
     }

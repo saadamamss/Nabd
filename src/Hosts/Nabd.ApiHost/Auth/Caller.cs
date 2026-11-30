@@ -24,6 +24,26 @@ public static class Caller
     }
 
     /// <summary>
+    /// The caller in the PLATFORM realm (spec 09b S3). Fail-shut and mutually exclusive
+    /// with <see cref="FromUser"/>: requires `scope=platform`, REFUSES a `tid`, and accepts
+    /// exactly one role, `platform_admin`. A token carrying both realms (or neither) is nobody.
+    /// </summary>
+    public static PlatformCaller? PlatformFromUser(ClaimsPrincipal user)
+    {
+        var sub = user.FindFirst("sub")?.Value;
+        var scope = user.FindFirst("scope")?.Value;
+        var roles = user.FindAll("roles").Select(c => c.Value).ToArray();
+
+        if (sub is null || scope != "platform"
+            || user.FindFirst("tid") is not null          // a staff token must NEVER carry a tenant
+            || roles.Length != 1 || roles[0] != "platform_admin"
+            || !Guid.TryParse(sub, out var userId))
+            return null;
+
+        return new PlatformCaller(userId, roles);
+    }
+
+    /// <summary>
     /// The caller's own id, in either realm (spec 09b S2c). No target, no tenant —
     /// that is the point: a staff token has no `tid`, and a self door must still answer.
     /// </summary>
