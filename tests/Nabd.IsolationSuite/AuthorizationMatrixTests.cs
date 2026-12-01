@@ -70,9 +70,9 @@ public sealed class AuthorizationMatrixTests
     // ---- T3.8: the platform row is EXACTLY the audited lane's declared family --
     // Nothing tenant-shaped remains, so the crossing cannot be inherited by
     // holding the platform role. The set is a pin, so it grows ONE slice at a
-    // time, spell it out: S4a's two `.all` ops (S4b adds role/locale/delete, S5
-    // the admins' four) — an op that appears without a slice touching this line
-    // is drift, not progress.
+    // time, spell it out: S4a's two `.all` ops, S4b's three, S5a's four admins'
+    // ops (declared together, bodies split S5a/S5b) — an op that appears without a
+    // slice touching this line is drift, not progress.
 
     [Fact]
     public void the_platform_row_is_exactly_the_audited_lane()
@@ -83,6 +83,8 @@ public sealed class AuthorizationMatrixTests
             Operations.TenantEnable, Operations.FeedbackRead,
             Operations.UserListAll, Operations.UserCreateAll,   // S4a
             Operations.UserRoleSetAll, Operations.UserLocaleSetAll, Operations.UserDeleteAll, // S4b
+            Operations.PlatformAdminList, Operations.PlatformAdminCreate,
+            Operations.PlatformAdminUpdate, Operations.PlatformAdminDelete,   // S5a
         ];
 
         foreach (var op in EveryOperation())

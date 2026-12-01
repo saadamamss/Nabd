@@ -49,6 +49,12 @@ public static class Operations
     public const string UserRoleSetAll = "user.role.set.all";
     public const string UserLocaleSetAll = "user.locale.set.all";
     public const string UserDeleteAll = "user.delete.all";
+    // P5 spec 09b S5: the STAFF surface's own four. Declared together in S5a (the slice
+    // table's "four ops"); S5a's bodies are list + invite, S5b's update + delete.
+    public const string PlatformAdminList = "platform_admin.list";
+    public const string PlatformAdminCreate = "platform_admin.create";
+    public const string PlatformAdminUpdate = "platform_admin.update";
+    public const string PlatformAdminDelete = "platform_admin.delete";
 }
 
 
@@ -90,6 +96,8 @@ public static class AuthorizationMatrix
             Operations.FeedbackRead,
             Operations.UserListAll, Operations.UserCreateAll,
             Operations.UserRoleSetAll, Operations.UserLocaleSetAll, Operations.UserDeleteAll,
+            Operations.PlatformAdminList, Operations.PlatformAdminCreate,
+            Operations.PlatformAdminUpdate, Operations.PlatformAdminDelete,   // S5a
         },
     };
 

@@ -56,6 +56,9 @@ builder.Services.AddSingleton<ITenantRegistration, TenantRegistration>();
 builder.Services.AddSingleton<UserManagement>();
 builder.Services.AddSingleton<IUserManagement>(sp => sp.GetRequiredService<UserManagement>());
 builder.Services.AddSingleton<IPlatformUsers>(sp => sp.GetRequiredService<UserManagement>());
+// P5 spec 09b S5: the staff surface. Its writes go through 0038's definer doors; the
+// invite reuses the realm-aware reset lane (S2b), so a staff row can set a first password.
+builder.Services.AddSingleton<IPlatformAdmins, PlatformAdmins>();
 builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddSingleton<IUserAuthentication, UserAuthentication>();
 builder.Services.AddSingleton<IEmailSender, DevLogEmailSender>();
