@@ -14,6 +14,18 @@ const CREDENTIALS = { withCredentials: true } as const;
  */
 const SIGNED_OUT_KEY = 'nabd.signed-out';
 
+/**
+ * The host writes JSON with `WhenWritingNull`, so a staff user's null tenant is
+ * *absent*, not `null` — while the app's snapshot type (and every realm check)
+ * says `null`. Name it at the door, once: absent and null are the same realm.
+ */
+function withRealm(response: LoginResponse): LoginResponse {
+  return {
+    ...response,
+    user: { ...response.user, tenantId: response.user.tenantId ?? null },
+  };
+}
+
 function signedOut(): boolean {
   try {
     return sessionStorage.getItem(SIGNED_OUT_KEY) === '1';
@@ -47,7 +59,12 @@ export class AuthService {
         { email, password },
         CREDENTIALS,
       )
-      .pipe(tap((response) => this.apply(response)));
+      // The caller (the login page) also reads this response to pick a landing
+      // page, so the realm is named before anyone downstream sees it.
+      .pipe(
+        map(withRealm),
+        tap((response) => this.apply(response)),
+      );
   }
 
   /**
@@ -95,7 +112,7 @@ export class AuthService {
 
   /** Stores a successful login/refresh pair; the cookie rotates server-side. */
   apply(response: LoginResponse): void {
-    this.session.set(response);
+    this.session.set(withRealm(response));
   }
 
   /** The server's locale is the truth; keep the local snapshot in step. */

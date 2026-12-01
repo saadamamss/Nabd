@@ -66,4 +66,16 @@ describe('authGuard', () => {
     expect(result instanceof UrlTree).toBe(true);
     expect(router.serializeUrl(result as UrlTree)).toBe('/platform');
   });
+
+  it('a staff session may enter its own console (the shell is shared)', () => {
+    auth.apply(STAFF_SESSION);
+
+    // The staff routes are children of this shell; bouncing them here too
+    // would redirect /platform to /platform without end.
+    const result = TestBed.runInInjectionContext(() =>
+      authGuard({} as ActivatedRouteSnapshot, { url: '/platform/users' } as RouterStateSnapshot),
+    );
+
+    expect(result).toBe(true);
+  });
 });

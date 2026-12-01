@@ -83,6 +83,26 @@ describe('AuthService', () => {
     expect(auth.accessToken()).toBe('access-3');
   });
 
+  it('names an absent tenant as the platform realm (WhenWritingNull drops it)', () => {
+    auth.apply(PLATFORM_SESSION);
+
+    auth.refresh().subscribe();
+
+    // The wire has no `tenantId` key at all for a staff session; the snapshot
+    // must still say null, or every realm check reads `undefined`.
+    http.expectOne('/api/v1/auth/refresh').flush({
+      user: {
+        userId: 'u2',
+        email: 'owner@nabd.test',
+        role: 'platform_admin',
+        locale: 'en',
+      },
+      accessToken: 'access-3',
+    });
+
+    expect(auth.user()?.tenantId).toBeNull();
+  });
+
   it('logout posts to the one door and clears the session', () => {
     auth.apply(PLATFORM_SESSION);
 

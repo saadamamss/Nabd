@@ -22,10 +22,12 @@ const AR_SESSION = {
   accessToken: 'access-1',
 };
 
+// The host writes JSON with `WhenWritingNull`: a staff user's null tenant is
+// ABSENT on the wire, not `null`. The fixture keeps the real shape, so this
+// test fails if the realm is read with `=== null` on a raw response.
 const PLATFORM_SESSION = {
   user: {
     userId: 'u2',
-    tenantId: null,
     email: 'owner@nabd.test',
     role: 'platform_admin',
     locale: 'en',
