@@ -8,8 +8,11 @@ namespace Nabd.Identity.Contracts;
 // definer function in 0038. The wall is not widened; the door is named and audited.
 
 /// <summary>One staff account. No tenant by construction — that is what makes it staff.</summary>
+/// <param name="Activated">False until the invited admin uses the reset link: the row has no
+/// password hash, so the console must offer to resend the invitation (S7c).</param>
 public sealed record PlatformAdminRow(
-    Guid UserId, string Email, string DisplayName, string Locale, DateTimeOffset CreatedAt);
+    Guid UserId, string Email, string DisplayName, string Locale, DateTimeOffset CreatedAt,
+    bool Activated);
 
 public sealed record PlatformNewAdminRequest(string Email, string DisplayName, string Locale = "en");
 

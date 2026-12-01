@@ -40,7 +40,7 @@ public sealed class PlatformAdmins : IPlatformAdmins
         var rows = new List<PlatformAdminRow>();
         await using var conn = await _db.OpenPlatformConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand("""
-            SELECT user_id, email, display_name, locale, created_at
+            SELECT user_id, email, display_name, locale, created_at, activated
               FROM identity.platform_list_users(@actor, 'platform', 200, 0)
              WHERE user_id IS NOT NULL
              ORDER BY created_at, user_id
@@ -50,7 +50,7 @@ public sealed class PlatformAdmins : IPlatformAdmins
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct)) rows.Add(new PlatformAdminRow(
             reader.GetGuid(0), reader.GetString(1), reader.GetString(2),
-            reader.GetString(3), reader.GetDateTime(4)));
+            reader.GetString(3), reader.GetDateTime(4), reader.GetBoolean(5)));
 
         PlatformAudit.Write(_log, acting, Operations.PlatformAdminList, null, null, "listed");
         return Result<IReadOnlyList<PlatformAdminRow>>.Success(rows);
@@ -131,7 +131,8 @@ public sealed class PlatformAdmins : IPlatformAdmins
         PlatformAudit.Write(_log, acting, Operations.PlatformAdminCreate, null, userId, outcome);
 
         return Result<PlatformAdminRow>.Success(new PlatformAdminRow(
-            userId, request.Email, request.DisplayName, request.Locale, createdAt));
+            userId, request.Email, request.DisplayName, request.Locale, createdAt,
+            Activated: false)); // NULL password_hash by construction
     }
 
     public async Task<Result<PlatformAdminRow>> UpdateAsync(
@@ -231,7 +232,7 @@ public sealed class PlatformAdmins : IPlatformAdmins
         NpgsqlConnection conn, Guid actor, Guid userId, CancellationToken ct)
     {
         await using var cmd = new NpgsqlCommand("""
-            SELECT user_id, email, display_name, locale, created_at
+            SELECT user_id, email, display_name, locale, created_at, activated
               FROM identity.platform_list_users(@actor, 'platform', 200, 0)
              WHERE user_id = @user
             """, conn);
@@ -241,6 +242,6 @@ public sealed class PlatformAdmins : IPlatformAdmins
         if (!await reader.ReadAsync(ct)) return null;
         return new PlatformAdminRow(
             reader.GetGuid(0), reader.GetString(1), reader.GetString(2),
-            reader.GetString(3), reader.GetDateTime(4));
+            reader.GetString(3), reader.GetDateTime(4), reader.GetBoolean(5));
     }
 }

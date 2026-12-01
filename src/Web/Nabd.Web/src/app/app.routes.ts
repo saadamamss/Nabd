@@ -9,6 +9,8 @@ import { AccountPage } from './pages/settings/account';
 import { NotificationsPage } from './pages/settings/notifications/notifications';
 import { PlatformPage } from './pages/platform/platform';
 import { PlatformUsersPage } from './pages/platform-users/platform-users';
+import { PlatformAdminsPage } from './pages/platform-admins/platform-admins';
+import { PlatformSettingsPage } from './pages/platform-settings/platform-settings';
 import { PlatformFeedbackPage } from './pages/platform/platform-feedback';
 import { UsersPage } from './pages/users/users';
 import { AssetsPage } from './pages/assets/assets';
@@ -60,6 +62,17 @@ export const routes: Routes = [
       {
         path: 'platform/users',
         component: PlatformUsersPage,
+        canActivate: [platformGuard],
+      },
+      // P5 spec 09b S7c: the staff accounts and the staff realm's own settings.
+      {
+        path: 'platform/admins',
+        component: PlatformAdminsPage,
+        canActivate: [platformGuard],
+      },
+      {
+        path: 'platform/settings',
+        component: PlatformSettingsPage,
         canActivate: [platformGuard],
       },
       // P5 spec 09 S3 (`D-fb-screen`): the owner's read over spec 06's door.

@@ -426,6 +426,7 @@
     "slugTaken": "That workspace address is already taken.",
     "lastAdmin": "This is the last workspace admin. Promote someone else first.",
     "platformExists": "A staff account already exists — the one-time setup is closed.",
+    "platformLastAdmin": "This is the last platform admin. Invite someone else first.",
     "selfDelete": "You cannot remove your own account.",
     "invalidLocale": "That language is not supported.",
     "roleUnknown": "That role is not assignable here.",
@@ -537,6 +538,26 @@
       "empty": "No customer accounts match this filter.",
       "allTenants": "All workspaces",
       "count": "{{shown}} of {{total}}"
+    },
+    "admins": {
+      "title": "Platform admins",
+      "body": "The staff accounts that run this deployment. An invitation creates the account without a password — the emailed link is how its first one is set.",
+      "invite": "Invite admin",
+      "edit": "Edit",
+      "delete": "Delete admin",
+      "deleteBody": "Remove {{email}}? Its sessions end and the address is freed.",
+      "invited": "Invitation sent.",
+      "resend": "Resend invitation",
+      "saved": "Changes saved."
+    },
+    "settings": {
+      "title": "Platform settings",
+      "password": "Password",
+      "current": "Current password",
+      "new": "New password",
+      "save": "Save",
+      "saved": "Password changed. Sign in again with the new one.",
+      "language": "Language"
     }
   }
 }

@@ -111,6 +111,25 @@ public sealed class PlatformAdminsTests(PostgresFixture pg) : IClassFixture<Post
         Assert.Equal(listed.Value.Count, listed.Value.Select(r => r.UserId).Distinct().Count());
     }
 
+    // ---- T5.8: the list says who never activated, from the hash itself (S7c) ----------
+
+    [Fact]
+    public async Task the_staff_list_reports_activation_from_the_password_hash()
+    {
+        var active = await pg.CreatePlatformAdminAsync(
+            $"active-{Uid()}@wall.test", password: "CorrectHorse1!");
+        var invited = await pg.CreatePlatformAdminAsync(
+            $"pending-{Uid()}@wall.test", password: null);
+        var caller = new PlatformCaller(active, ["platform_admin"]);
+
+        var listed = await NewService().ListAsync(caller);
+
+        Assert.True(listed.IsSuccess, listed.Error);
+        var byId = listed.Value.ToDictionary(row => row.UserId);
+        Assert.True(byId[active].Activated);
+        Assert.False(byId[invited].Activated);   // password_hash IS NULL: resend is offered
+    }
+
     // ---- T5.2: an invite is a NULL-hash row + exactly one reset token + one audit line --
 
     [Fact]

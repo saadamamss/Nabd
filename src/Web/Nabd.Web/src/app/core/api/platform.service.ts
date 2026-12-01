@@ -73,6 +73,27 @@ export interface PlatformNewUser {
 }
 
 /**
+ * One staff account (spec 09b S5's admins door). `activated` is false while
+ * `password_hash IS NULL` — an invited account whose link was never used, so the
+ * page can offer to resend it (S7c).
+ */
+export interface PlatformAdminRow {
+  userId: string;
+  email: string;
+  displayName: string;
+  locale: string;
+  createdAt: string;
+  activated: boolean;
+}
+
+/** An invitation: never a password, because one never travels to a second person. */
+export interface PlatformNewAdmin {
+  email: string;
+  displayName: string;
+  locale: string;
+}
+
+/**
  * The platform console's only client (spec 09 S2). Both writes answer 204 and
  * the page refetches the fleet afterwards — the server's list stays the truth.
  */
@@ -124,6 +145,24 @@ export class PlatformApi {
 
   deleteUser(tenantId: string, userId: string): Observable<void> {
     return this.http.delete<void>(this.url(`/api/v1/platform/users/${tenantId}/${userId}`));
+  }
+
+  /** S5's staff list: tenant-less rows only, ordered by creation. */
+  admins(): Observable<PlatformAdminRow[]> {
+    return this.http.get<PlatformAdminRow[]>(this.url('/api/v1/platform/admins'));
+  }
+
+  inviteAdmin(body: PlatformNewAdmin): Observable<PlatformAdminRow> {
+    return this.http.post<PlatformAdminRow>(this.url('/api/v1/platform/admins'), body);
+  }
+
+  /** Name and locale only — the door refuses to carry email or a password. */
+  updateAdmin(userId: string, body: { displayName: string; locale: string }): Observable<PlatformAdminRow> {
+    return this.http.patch<PlatformAdminRow>(this.url(`/api/v1/platform/admins/${userId}`), body);
+  }
+
+  deleteAdmin(userId: string): Observable<void> {
+    return this.http.delete<void>(this.url(`/api/v1/platform/admins/${userId}`));
   }
 
   /** Spec 06 S3's read door: newest first, `limit` 1–200, `total` the true count. */
