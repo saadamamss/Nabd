@@ -126,27 +126,121 @@ public sealed class PlatformAdmins : IPlatformAdmins
             // half-state. Swallowing it silently would be wrong — the outcome names it.
         }
 
-        var createdAt = await ReadCreatedAtAsync(conn, acting.UserId, userId, ct) ?? DateTimeOffset.UtcNow;
+        var createdAt = (await ReadRowAsync(conn, acting.UserId, userId, ct))?.CreatedAt
+            ?? DateTimeOffset.UtcNow;
         PlatformAudit.Write(_log, acting, Operations.PlatformAdminCreate, null, userId, outcome);
 
         return Result<PlatformAdminRow>.Success(new PlatformAdminRow(
             userId, request.Email, request.DisplayName, request.Locale, createdAt));
     }
 
+    public async Task<Result<PlatformAdminRow>> UpdateAsync(
+        PlatformCaller acting, Guid userId, string displayName, string locale, CancellationToken ct = default)
+    {
+        var deny = PermissionMatrix.AssertPlatform(acting, Operations.PlatformAdminUpdate);
+        if (deny is not null)
+        {
+            PlatformAudit.Write(_log, acting, Operations.PlatformAdminUpdate, null, userId, "denied");
+            return Result<PlatformAdminRow>.Failure(deny);
+        }
+        if (locale is not ("ar" or "en"))
+        {
+            PlatformAudit.Write(_log, acting, Operations.PlatformAdminUpdate, null, userId, "denied");
+            return Result<PlatformAdminRow>.Failure(IdentityErrors.InvalidLocale);
+        }
+
+        await using var conn = await _db.OpenPlatformConnectionAsync(ct);
+        var code = await CallAsync(conn, "SELECT identity.platform_update_admin(@actor, @user, @name, @locale)",
+            ("actor", acting.UserId), ("user", userId), ("name", displayName), ("locale", locale), ct);
+
+        if (code is not null)
+        {
+            PlatformAudit.Write(_log, acting, Operations.PlatformAdminUpdate, null, userId, "denied");
+            return Result<PlatformAdminRow>.Failure(code);
+        }
+
+        var row = await ReadRowAsync(conn, acting.UserId, userId, ct);
+        if (row is null)
+            // The write succeeded, so the row exists — it fell outside the list's 200-row cap.
+            // Lying with a fabricated response would be worse than failing loudly here.
+            throw new InvalidOperationException(
+                "platform_update_admin succeeded but the staff row is outside the list's 200-row window");
+
+        PlatformAudit.Write(_log, acting, Operations.PlatformAdminUpdate, null, userId, "updated");
+        return Result<PlatformAdminRow>.Success(row);
+    }
+
+    public async Task<Result<Unit>> DeleteAsync(
+        PlatformCaller acting, Guid userId, CancellationToken ct = default)
+    {
+        var deny = PermissionMatrix.AssertPlatform(acting, Operations.PlatformAdminDelete);
+        if (deny is not null)
+        {
+            PlatformAudit.Write(_log, acting, Operations.PlatformAdminDelete, null, userId, "denied");
+            return Result<Unit>.Failure(deny);
+        }
+
+        await using var conn = await _db.OpenPlatformConnectionAsync(ct);
+        var code = await CallAsync(conn, "SELECT identity.platform_delete_admin(@actor, @user)",
+            ("actor", acting.UserId), ("user", userId), ct);
+
+        if (code is not null)
+        {
+            PlatformAudit.Write(_log, acting, Operations.PlatformAdminDelete, null, userId, "denied");
+            return Result<Unit>.Failure(code);
+        }
+
+        PlatformAudit.Write(_log, acting, Operations.PlatformAdminDelete, null, userId, "deleted");
+        return Result<Unit>.Success(Unit.Value);
+    }
+
     /// <summary>
-    /// The row's real <c>created_at</c>, read back through S4's definer list (the app lane
-    /// cannot select a staff row). Null only if this staff row fell outside the 200-row cap.
+    /// One of 0038's doors: NULL means success, DBNull is how that arrives, and a direct
+    /// cast to string throws on it (measured — the first T5.2 run died exactly here).
     /// </summary>
-    private static async Task<DateTimeOffset?> ReadCreatedAtAsync(
+    private static async Task<string?> CallAsync(
+        NpgsqlConnection conn, string sql, (string Name, object Value) one,
+        (string Name, object Value) two, CancellationToken ct)
+    {
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue(one.Name, one.Value);
+        cmd.Parameters.AddWithValue(two.Name, two.Value);
+        var raw = await cmd.ExecuteScalarAsync(ct);
+        return raw is null or DBNull ? null : (string)raw;
+    }
+
+    private static async Task<string?> CallAsync(
+        NpgsqlConnection conn, string sql, (string Name, object Value) one,
+        (string Name, object Value) two, (string Name, object Value) three,
+        (string Name, object Value) four, CancellationToken ct)
+    {
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue(one.Name, one.Value);
+        cmd.Parameters.AddWithValue(two.Name, two.Value);
+        cmd.Parameters.AddWithValue(three.Name, three.Value);
+        cmd.Parameters.AddWithValue(four.Name, four.Value);
+        var raw = await cmd.ExecuteScalarAsync(ct);
+        return raw is null or DBNull ? null : (string)raw;
+    }
+
+    /// <summary>
+    /// A staff row as the app sees it: through S4's definer list (the app lane cannot select
+    /// a staff row at all). Null only when the row is outside the list's 200-row window.
+    /// </summary>
+    private static async Task<PlatformAdminRow?> ReadRowAsync(
         NpgsqlConnection conn, Guid actor, Guid userId, CancellationToken ct)
     {
         await using var cmd = new NpgsqlCommand("""
-            SELECT created_at FROM identity.platform_list_users(@actor, 'platform', 200, 0)
+            SELECT user_id, email, display_name, locale, created_at
+              FROM identity.platform_list_users(@actor, 'platform', 200, 0)
              WHERE user_id = @user
             """, conn);
         cmd.Parameters.AddWithValue("actor", actor);
         cmd.Parameters.AddWithValue("user", userId);
-        var raw = await cmd.ExecuteScalarAsync(ct);
-        return raw is DateTime dt ? new DateTimeOffset(DateTime.SpecifyKind(dt, DateTimeKind.Utc)) : null;
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return null;
+        return new PlatformAdminRow(
+            reader.GetGuid(0), reader.GetString(1), reader.GetString(2),
+            reader.GetString(3), reader.GetDateTime(4));
     }
 }

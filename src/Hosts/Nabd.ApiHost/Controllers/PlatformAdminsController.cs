@@ -38,6 +38,29 @@ public sealed class PlatformAdminsController(IPlatformAdmins admins) : Controlle
             : Translate(result.Error!);
     }
 
+    [PlatformAdmin(Operations.PlatformAdminUpdate)]
+    [HttpPatch("{userId:guid}")]
+    public async Task<IActionResult> UpdateAdmin(
+        Guid userId, [FromBody] PlatformAdminUpdateRequest body, CancellationToken ct = default)
+    {
+        var caller = Caller.PlatformFromUser(User);
+        if (caller is null) return Unauthorized();
+
+        var result = await admins.UpdateAsync(caller, userId, body.DisplayName, body.Locale, ct);
+        return result.IsSuccess ? Ok(result.Value) : Translate(result.Error!);
+    }
+
+    [PlatformAdmin(Operations.PlatformAdminDelete)]
+    [HttpDelete("{userId:guid}")]
+    public async Task<IActionResult> DeleteAdmin(Guid userId, CancellationToken ct = default)
+    {
+        var caller = Caller.PlatformFromUser(User);
+        if (caller is null) return Unauthorized();
+
+        var result = await admins.DeleteAsync(caller, userId, ct);
+        return result.IsSuccess ? NoContent() : Translate(result.Error!);
+    }
+
     private IActionResult Translate(string error) => error switch
     {
         IdentityErrors.Forbidden => StatusCode(403, new { code = error }),

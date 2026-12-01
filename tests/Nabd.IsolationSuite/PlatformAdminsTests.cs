@@ -60,6 +60,14 @@ public sealed class PlatformAdminsTests(PostgresFixture pg) : IClassFixture<Post
         return (long)(await cmd.ExecuteScalarAsync())!;
     }
 
+    private async Task<object?> OwnerScalarAsync(string sql, params (string Name, object Value)[] args)
+    {
+        await using var conn = await pg.Owner.OpenConnectionAsync();
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        foreach (var (name, value) in args) cmd.Parameters.AddWithValue(name, value);
+        return await cmd.ExecuteScalarAsync();
+    }
+
     private sealed class CapturingLog : ILogger<PlatformAdmins>
     {
         public List<string> Lines { get; } = [];
@@ -160,6 +168,77 @@ public sealed class PlatformAdminsTests(PostgresFixture pg) : IClassFixture<Post
 
         Assert.Single(log.Lines);
         Assert.Contains("outcome=denied", log.Lines[0]);
+    }
+
+    // ---- T5.4: update is name + locale, and ONLY those -------------------------------
+
+    [Fact]
+    public async Task update_changes_name_and_locale_and_leaves_email_and_hash_alone()
+    {
+        var staff = await StaffAsync();
+        var targetEmail = $"upd-{Uid()}@wall.test";
+        var targetId = await pg.CreatePlatformAdminAsync(targetEmail, "CorrectHorse1!");
+        var log = new CapturingLog();
+
+        var beforeHash = await OwnerScalarAsync(
+            "SELECT password_hash FROM identity.users WHERE id = @u", ("u", targetId));
+        Assert.NotNull(beforeHash);
+
+        var updated = await NewService(log).UpdateAsync(staff.Caller, targetId, "Renamed Staff", "ar");
+
+        Assert.True(updated.IsSuccess, updated.Error);
+        Assert.Equal("Renamed Staff", updated.Value.DisplayName);
+        Assert.Equal("ar", updated.Value.Locale);
+        Assert.Equal(targetEmail, updated.Value.Email);
+
+        Assert.Equal("Renamed Staff", await OwnerScalarAsync(
+            "SELECT display_name FROM identity.users WHERE id = @u", ("u", targetId)));
+        Assert.Equal("ar", await OwnerScalarAsync(
+            "SELECT locale FROM identity.users WHERE id = @u", ("u", targetId)));
+        // email is CITEXT: read it cast, or Npgsql cannot map the column's type at all
+        Assert.Equal(targetEmail, await OwnerScalarAsync(
+            "SELECT email::text FROM identity.users WHERE id = @u", ("u", targetId)));
+        Assert.Equal(beforeHash, await OwnerScalarAsync(
+            "SELECT password_hash FROM identity.users WHERE id = @u", ("u", targetId)));
+
+        Assert.Single(log.Lines);
+        Assert.Contains("action=platform_admin.update", log.Lines[0]);
+        Assert.Contains($"target_user={targetId}", log.Lines[0]);
+        Assert.Contains("outcome=updated", log.Lines[0]);
+    }
+
+    // ---- T5.6: the database refuses a CUSTOMER actor with no C# in the path -----------
+
+    [Fact]
+    public async Task a_customer_actor_is_refused_by_the_functions_themselves()
+    {
+        var customer = await RegisterAsync("db-guard");
+        var target = Guid.NewGuid();
+
+        await using var conn = await pg.Db.OpenPlatformConnectionAsync();
+
+        async Task<string?> CallAsync(string sql, params (string Name, object Value)[] args)
+        {
+            await using var cmd = new NpgsqlCommand(sql, conn);
+            foreach (var (name, value) in args) cmd.Parameters.AddWithValue(name, value);
+            var raw = await cmd.ExecuteScalarAsync();
+            return raw is null or DBNull ? null : (string)raw;
+        }
+
+        Assert.Equal(IdentityErrors.Forbidden, await CallAsync(
+            "SELECT identity.platform_create_admin(@actor, @user, @email, @name, @locale, NULL::text)",
+            ("actor", customer.AdminUserId), ("user", target),
+            ("email", $"dbguard-{Uid()}@wall.test"), ("name", "Nope"), ("locale", "en")));
+        Assert.Equal(IdentityErrors.Forbidden, await CallAsync(
+            "SELECT identity.platform_update_admin(@actor, @user, @name, @locale)",
+            ("actor", customer.AdminUserId), ("user", target), ("name", "Nope"), ("locale", "en")));
+        Assert.Equal(IdentityErrors.Forbidden, await CallAsync(
+            "SELECT identity.platform_delete_admin(@actor, @user)",
+            ("actor", customer.AdminUserId), ("user", target)));
+
+        // a refusal that still wrote would be the worst of both worlds
+        Assert.Equal(0L, await OwnerCountAsync(
+            "SELECT count(*) FROM identity.users WHERE id = @u", ("u", target)));
     }
 
     // ---- T5.7: the platform reset mail cannot reach a customer of the same address ----
