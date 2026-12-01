@@ -7,7 +7,8 @@ export const PLATFORM_ADMIN = 'platform_admin';
 /** Mirrors `UserSnapshot` in Identity.Contracts (camelCase on the wire). */
 export interface UserSnapshot {
   userId: string;
-  tenantId: string;
+  /** `null` IS the platform realm — one field, one truth, exactly as on the server. */
+  tenantId: string | null;
   email: string;
   role: string;
   locale: string;

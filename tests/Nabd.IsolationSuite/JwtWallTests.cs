@@ -30,12 +30,14 @@ public sealed class JwtWallTests
 
     private static string Mint(
         Guid? userId = null, Guid? tenantId = null, string role = "tenant_admin",
+        string? scope = "tenant",
         string? audience = "nabd-api", string? issuer = "nabd-identity",
         DateTime? expires = null, DateTime? notBefore = null, SecurityKey? signWith = null)
     {
         var claims = new List<Claim>();
         if (userId is not null) claims.Add(new Claim("sub", userId.Value.ToString()));
         if (tenantId is not null) claims.Add(new Claim("tid", tenantId.Value.ToString()));
+        if (scope is not null) claims.Add(new Claim("scope", scope));
         claims.Add(new Claim("roles", role));
 
         var descriptor = new SecurityTokenDescriptor
@@ -152,5 +154,18 @@ public sealed class JwtWallTests
         // MAPPING is the fail-shut gate (Caller.FromUser refuses to invent a tenant)
         var principal = Validate(Mint(tenantId: null));
         Assert.Null(Caller.FromUser(principal));
+    }
+
+    // T2.13 — a token minted before S2b carries no scope. The wall still validates its
+    // signature and lifetime; the tenant lane refuses it here (401, never a half caller).
+    [Fact]
+    public void a_token_without_a_scope_is_not_a_tenant_caller()
+    {
+        var principal = Validate(Mint(userId: MintUser(), tenantId: TenantClaimed(), scope: null));
+        Assert.Null(Caller.FromUser(principal));
+
+        // and the platform realm is not the tenant lane either, even with all the claims
+        var platform = Validate(Mint(userId: MintUser(), tenantId: null, role: "platform_admin", scope: "platform"));
+        Assert.Null(Caller.FromUser(platform));
     }
 }

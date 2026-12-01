@@ -5,6 +5,8 @@ import { catchError, switchMap, throwError } from 'rxjs';
 import { NoticeService } from '../ui/notice.service';
 import { AuthService } from './auth.service';
 
+// spec 09b: ONE door for both realms, so the pre-auth lane is the three tenant-named
+// routes and nothing else. A failed staff login is a failed login here too.
 const AUTH_DOORS = ['/api/v1/auth/login', '/api/v1/auth/refresh', '/api/v1/auth/logout'];
 
 /**
@@ -13,7 +15,7 @@ const AUTH_DOORS = ['/api/v1/auth/login', '/api/v1/auth/refresh', '/api/v1/auth/
  * the PATCH, meet the same 401 and end the session with a false "session
  * expired" notice while the user is still perfectly signed in (spec 07, C1).
  */
-const CHANGE_DOOR = /\/api\/v1\/auth\/[^/]+\/users\/[^/]+\/password$/;
+const CHANGE_DOOR = /\/api\/v1\/auth\/password$/;
 
 function isChangeDoor(request: HttpRequest<unknown>): boolean {
   return request.method === 'PATCH' && CHANGE_DOOR.test(request.url);

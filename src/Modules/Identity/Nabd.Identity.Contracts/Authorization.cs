@@ -7,8 +7,6 @@ public static class Operations
     public const string UserCreate = "user.create";
     public const string UserDelete = "user.delete";
     public const string UserRoleSet = "user.role.set";
-    public const string UserLocaleSet = "user.locale.set";
-    public const string PasswordChange = "auth.password.change";
     public const string UserLocaleSetOthers = "user.locale.set.others";
     public const string DeviceRegister = "device.register";
     public const string DeviceRead = "device.read";
@@ -43,6 +41,20 @@ public static class Operations
     // P5 spec 06 (F6/F9): the owner's fleet-wide read — platform_admin alone.
     // The door is [PlatformAdmin], so only that row may carry it.
     public const string FeedbackRead = "feedback.read";
+    // P5 spec 09b S4: the fleet-wide user manager's own ops. `.all` marks the
+    // crossing explicitly — no tenant op ever gains this shape (T3.8). The surface
+    // is complete as of S4b: five verbs, five ops, platform row only.
+    public const string UserListAll = "user.list.all";
+    public const string UserCreateAll = "user.create.all";
+    public const string UserRoleSetAll = "user.role.set.all";
+    public const string UserLocaleSetAll = "user.locale.set.all";
+    public const string UserDeleteAll = "user.delete.all";
+    // P5 spec 09b S5: the STAFF surface's own four. Declared together in S5a (the slice
+    // table's "four ops"); S5a's bodies are list + invite, S5b's update + delete.
+    public const string PlatformAdminList = "platform_admin.list";
+    public const string PlatformAdminCreate = "platform_admin.create";
+    public const string PlatformAdminUpdate = "platform_admin.update";
+    public const string PlatformAdminDelete = "platform_admin.delete";
 }
 
 
@@ -50,10 +62,11 @@ public static class AuthorizationMatrix
 {
     private static readonly Dictionary<string, IReadOnlySet<string>> Rows = new()
     {
+        // P5 spec 09b S3: the self doors are not role operations, so their two
+        // constants are gone from every row. A viewer still reads; nothing else.
         ["viewer"] = new HashSet<string>
         {
             Operations.TenantRead, Operations.UserRead,
-            Operations.UserLocaleSet,Operations.PasswordChange,
             Operations.DeviceRead, Operations.AssetRead, Operations.TemplateRead,
             Operations.RuleRead,
             Operations.AlertRead, Operations.AlertAck, Operations.TelegramManage,
@@ -64,8 +77,7 @@ public static class AuthorizationMatrix
         {
             Operations.TenantRead,Operations.UserRead,
             Operations.UserCreate, Operations.UserDelete,
-            Operations.UserRoleSet, Operations.UserLocaleSet,
-            Operations.PasswordChange, Operations.UserLocaleSetOthers,
+            Operations.UserRoleSet, Operations.UserLocaleSetOthers,
             Operations.DeviceRegister, Operations.DeviceRead,
             Operations.DeviceTokenReissue, Operations.DeviceRevoke,
             Operations.AssetRead, Operations.AssetCreate,
@@ -75,22 +87,17 @@ public static class AuthorizationMatrix
             Operations.AlertRead, Operations.AlertAck, Operations.AlertResolve,
             Operations.TelegramManage, Operations.FeedbackSubmit
         },
+        // P5 spec 09b S3: exactly what the audited platform lane asserts. Every
+        // asset/rule/alert/device/telegram/user/feedback-submit op left this row —
+        // the crossing cannot be inherited by holding the platform role (T3.8).
         ["platform_admin"] = new HashSet<string>
         {
-            Operations.TenantRead, Operations.UserRead,
-            Operations.UserCreate, Operations.UserDelete,
-            Operations.UserRoleSet, Operations.UserLocaleSet,
-            Operations.PasswordChange,Operations.UserLocaleSetOthers,
-            Operations.DeviceRegister, Operations.DeviceRead,
-            Operations.DeviceTokenReissue, Operations.DeviceRevoke,
             Operations.TenantList, Operations.TenantDisable, Operations.TenantEnable,
             Operations.FeedbackRead,
-            Operations.AssetRead, Operations.AssetCreate,
-            Operations.AssetUpdate, Operations.AssetArchive,Operations.TemplateRead,
-            Operations.RuleRead, Operations.RuleCreate,
-            Operations.RuleUpdate, Operations.RuleDelete,
-            Operations.AlertRead, Operations.AlertAck, Operations.AlertResolve,
-            Operations.TelegramManage, Operations.FeedbackSubmit
+            Operations.UserListAll, Operations.UserCreateAll,
+            Operations.UserRoleSetAll, Operations.UserLocaleSetAll, Operations.UserDeleteAll,
+            Operations.PlatformAdminList, Operations.PlatformAdminCreate,
+            Operations.PlatformAdminUpdate, Operations.PlatformAdminDelete,   // S5a
         },
     };
 
@@ -100,25 +107,28 @@ public static class AuthorizationMatrix
 
 public static class PermissionMatrix
 {
+    /// <summary>
+    /// Layer 2 for a TENANT caller (spec 09b S3). One account, one role — no first-match,
+    /// no platform exemption: there is no platform role in a tenant caller to exempt.
+    /// </summary>
     public static string? Assert(CallerContext acting, string operation, Guid targetTenantId)
     {
-        var role = acting.RoleCodes.FirstOrDefault(r => AuthorizationMatrix.Allows(r, operation));
-        if (role is null)
-        {
-            return IdentityErrors.Forbidden;
-        }
-
-        if (acting.TenantId != targetTenantId && role != "platform_admin")
-        {
-            return IdentityErrors.CrossTenantTarget;
-        }
+        if (acting.RoleCodes.Count != 1) return IdentityErrors.Forbidden;   // I1: one account, one role
+        var role = acting.RoleCodes[0];
+        if (!AuthorizationMatrix.Allows(role, operation)) return IdentityErrors.Forbidden;
+        if (acting.TenantId != targetTenantId) return IdentityErrors.CrossTenantTarget;
         return null;
     }
 
-    public static string? AssertSelf(CallerContext acting, string operation, Guid tenantId, Guid targetUserId)
+    /// <summary>
+    /// Layer 2 for the audited PLATFORM lane — no tenant comparison exists, because
+    /// a staff caller has no tenant (spec 09b S3).
+    /// </summary>
+    public static string? AssertPlatform(PlatformCaller acting, string operation)
     {
-        var error = Assert(acting, operation, tenantId);
-        if (error is not null) return error;
-        return acting.UserId == targetUserId ? null : IdentityErrors.Forbidden;
+        if (acting.RoleCodes.Count != 1 || acting.RoleCodes[0] != "platform_admin")
+            return IdentityErrors.Forbidden;
+        return AuthorizationMatrix.Allows("platform_admin", operation)
+            ? null : IdentityErrors.Forbidden;
     }
 }

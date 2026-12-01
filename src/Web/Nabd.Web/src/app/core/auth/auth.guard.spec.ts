@@ -15,6 +15,17 @@ const SESSION = {
   refreshToken: 'refresh-1',
 };
 
+const STAFF_SESSION = {
+  user: {
+    userId: 'u2',
+    tenantId: null,
+    email: 'owner@nabd.test',
+    role: 'platform_admin',
+    locale: 'en',
+  },
+  accessToken: 'access-2',
+};
+
 describe('authGuard', () => {
   let auth: AuthService;
   let router: Router;
@@ -40,6 +51,29 @@ describe('authGuard', () => {
 
     const result = TestBed.runInInjectionContext(() =>
       authGuard({} as ActivatedRouteSnapshot, { url: '/assets' } as RouterStateSnapshot),
+    );
+
+    expect(result).toBe(true);
+  });
+
+  it('T7.2 a staff session is sent to the console, never into a tenant shell', () => {
+    auth.apply(STAFF_SESSION);
+
+    const result = TestBed.runInInjectionContext(() =>
+      authGuard({} as ActivatedRouteSnapshot, { url: '/overview' } as RouterStateSnapshot),
+    );
+
+    expect(result instanceof UrlTree).toBe(true);
+    expect(router.serializeUrl(result as UrlTree)).toBe('/platform');
+  });
+
+  it('a staff session may enter its own console (the shell is shared)', () => {
+    auth.apply(STAFF_SESSION);
+
+    // The staff routes are children of this shell; bouncing them here too
+    // would redirect /platform to /platform without end.
+    const result = TestBed.runInInjectionContext(() =>
+      authGuard({} as ActivatedRouteSnapshot, { url: '/platform/users' } as RouterStateSnapshot),
     );
 
     expect(result).toBe(true);

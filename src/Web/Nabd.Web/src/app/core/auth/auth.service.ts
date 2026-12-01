@@ -14,6 +14,18 @@ const CREDENTIALS = { withCredentials: true } as const;
  */
 const SIGNED_OUT_KEY = 'nabd.signed-out';
 
+/**
+ * The host writes JSON with `WhenWritingNull`, so a staff user's null tenant is
+ * *absent*, not `null` — while the app's snapshot type (and every realm check)
+ * says `null`. Name it at the door, once: absent and null are the same realm.
+ */
+function withRealm(response: LoginResponse): LoginResponse {
+  return {
+    ...response,
+    user: { ...response.user, tenantId: response.user.tenantId ?? null },
+  };
+}
+
 function signedOut(): boolean {
   try {
     return sessionStorage.getItem(SIGNED_OUT_KEY) === '1';
@@ -47,7 +59,12 @@ export class AuthService {
         { email, password },
         CREDENTIALS,
       )
-      .pipe(tap((response) => this.apply(response)));
+      // The caller (the login page) also reads this response to pick a landing
+      // page, so the realm is named before anyone downstream sees it.
+      .pipe(
+        map(withRealm),
+        tap((response) => this.apply(response)),
+      );
   }
 
   /**
@@ -72,23 +89,30 @@ export class AuthService {
   }
 
   /**
-   * The password-change door (spec 07, C11): self only, and the ids come from
-   * the token's own snapshot — never from a form or a route. No snapshot means
-   * no honest door to call, so nothing leaves the client.
+   * The password-change door (spec 07 C11; spec 09b S2c): self only, and the
+   * caller's id comes from the token itself — the URL carries no tenant and no
+   * user. No snapshot means no honest door to call, so nothing leaves the client.
    */
   changePassword(currentPassword: string, newPassword: string): Observable<void> {
-    const user = this.user();
-    if (!user) return throwError(() => new Error('changePassword needs a session snapshot'));
+    if (!this.user()) return throwError(() => new Error('changePassword needs a session snapshot'));
 
-    return this.http.patch<void>(
-      `${this.base}/api/v1/auth/${user.tenantId}/users/${user.userId}/password`,
-      { currentPassword, newPassword },
-    );
+    return this.http.patch<void>(`${this.base}/api/v1/auth/password`, {
+      currentPassword,
+      newPassword,
+    });
+  }
+
+  /**
+   * The self language door (spec 09b S2c): same shape as the password door —
+   * the token names the caller, so the URL carries no tenant or user id.
+   */
+  changeLocale(locale: AppLocale): Observable<void> {
+    return this.http.patch<void>(`${this.base}/api/v1/auth/locale`, { locale });
   }
 
   /** Stores a successful login/refresh pair; the cookie rotates server-side. */
   apply(response: LoginResponse): void {
-    this.session.set(response);
+    this.session.set(withRealm(response));
   }
 
   /** The server's locale is the truth; keep the local snapshot in step. */
@@ -147,15 +171,16 @@ export class AuthService {
    * session; a failing or unreachable `/logout` must never trap the user.
    */
   logout(): Observable<void> {
-    this.clearLocal();
+    // The session goes first and the cookie kill is best-effort: a failed or
+    // unreachable logout leaves `nabd.signed-out` set so boot finishes it. One
+    // door serves both realms (spec 09b), so there is no door to choose here.
+    this.session.set(null);
     this.setSignedOut(true);
 
-    return this.http
-      .post<void>(`${this.base}/api/v1/auth/logout`, null, CREDENTIALS)
-      .pipe(
-        tap(() => this.setSignedOut(false)),
-        catchError(() => of(void 0)),
-      );
+    return this.http.post<void>(`${this.base}/api/v1/auth/logout`, null, CREDENTIALS).pipe(
+      tap(() => this.setSignedOut(false)),
+      catchError(() => of(void 0)),
+    );
   }
 
   private setSignedOut(value: boolean): void {

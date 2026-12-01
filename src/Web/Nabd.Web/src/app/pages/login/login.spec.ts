@@ -22,6 +22,19 @@ const AR_SESSION = {
   accessToken: 'access-1',
 };
 
+// The host writes JSON with `WhenWritingNull`: a staff user's null tenant is
+// ABSENT on the wire, not `null`. The fixture keeps the real shape, so this
+// test fails if the realm is read with `=== null` on a raw response.
+const PLATFORM_SESSION = {
+  user: {
+    userId: 'u2',
+    email: 'owner@nabd.test',
+    role: 'platform_admin',
+    locale: 'en',
+  },
+  accessToken: 'access-2',
+};
+
 function configure(returnUrl: string | null = null): void {
   TestBed.configureTestingModule({
     imports: [LoginPage],
@@ -33,7 +46,9 @@ function configure(returnUrl: string | null = null): void {
       {
         provide: ActivatedRoute,
         useValue: {
-          snapshot: { queryParamMap: convertToParamMap(returnUrl ? { returnUrl } : {}) },
+          snapshot: {
+            queryParamMap: convertToParamMap(returnUrl ? { returnUrl } : {}),
+          },
         },
       },
     ],
@@ -125,6 +140,24 @@ describe('LoginPage', () => {
     expect(page.errorKey()).toBe('auth.tenantDisabled');
 
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('T7.1 the single door decides the realm: a staff session lands on /platform', async () => {
+    configure();
+    http = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(LoginPage);
+    await fixture.whenStable();
+    fixture.componentInstance.form.setValue({ email: 'owner@nabd.test', password: 'secret-1' });
+    fixture.componentInstance.submit();
+
+    // One door for both realms: the server decides from the address, and the
+    // snapshot it returns (no tenant) is what picks the landing page.
+    http.expectOne('/api/v1/auth/login').flush(PLATFORM_SESSION);
+
+    expect(navigate).toHaveBeenCalledWith('/platform');
   });
 
   it('offers the way out: a link to the forgot-password door', async () => {

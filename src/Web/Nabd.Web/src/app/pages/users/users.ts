@@ -166,7 +166,7 @@ const ROLES = [
                     <app-select
                       [options]="localeOptions"
                       [value]="row.locale"
-                      [disabled]="!canManage() && row.userId !== me()"
+                      [disabled]="!canManage()"
                       [busy]="busy() || pendingId() === row.userId"
                       [ariaLabel]="('users.locale' | transloco) + ' — ' + row.email"
                       (valueChange)="changeLocale(row, $event)"
@@ -219,7 +219,6 @@ export class UsersPage implements OnInit {
   readonly pendingId = signal<string | null>(null);
   readonly removeTarget = signal<UserRow | null>(null);
 
-  readonly me = computed(() => this.auth.user()?.userId ?? '');
   readonly tenantId = computed(() => this.auth.user()?.tenantId ?? '');
   readonly canManage = computed(() => this.auth.user()?.role !== 'viewer');
 

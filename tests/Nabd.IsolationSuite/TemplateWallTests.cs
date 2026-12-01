@@ -37,9 +37,6 @@ public sealed class TemplateWallTests(PostgresFixture pg) : IClassFixture<Postgr
     private static CallerContext ViewerOf(TenantRegistrationResult t) =>
         new(Guid.NewGuid(), t.Tenant.TenantId, ["viewer"]);
 
-    private static CallerContext PlatformOf(TenantRegistrationResult t) =>
-        new(Guid.NewGuid(), t.Tenant.TenantId, ["platform_admin"]);
-
     // ---- fact 1: the seeds ARE data — present after a from-zero rebuild ---------
     // (the fixture runs every real migration on a fresh container per class)
 
@@ -93,17 +90,16 @@ public sealed class TemplateWallTests(PostgresFixture pg) : IClassFixture<Postgr
             forB.Value.Select(t => (t.TemplateId, t.Channels.Count)));
     }
 
-    // ---- fact 3: the read serves EVERY admitted role (matrix covers all rows) ---
+    // ---- fact 3: the read serves both tenant roles (matrix covers both rows) ----
 
     [Fact]
-    public async Task read_serves_admin_viewer_and_platform()
+    public async Task read_serves_admin_and_viewer()
     {
         var a = await RegisterAsync("c");
         var catalog = Catalog();
 
         Assert.True((await catalog.ListTemplatesAsync(AdminOf(a))).IsSuccess);
         Assert.True((await catalog.ListTemplatesAsync(ViewerOf(a))).IsSuccess);
-        Assert.True((await catalog.ListTemplatesAsync(PlatformOf(a))).IsSuccess);
     }
 
     // ---- fact 4: app-role INSERT on templates is DENIED (spec 01's D-probe, ------

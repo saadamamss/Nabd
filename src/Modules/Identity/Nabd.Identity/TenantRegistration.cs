@@ -42,7 +42,13 @@ public sealed class TenantRegistration : ITenantRegistration
         {
             if (await ExistsAsync(conn, tx, "SELECT EXISTS(SELECT 1 FROM identity.tenants WHERE slug = @v);", request.Slug, ct))
                 return Result<TenantRegistrationResult>.Failure(IdentityErrors.SlugTaken);
-            if (await ExistsAsync(conn, tx, "SELECT EXISTS(SELECT 1 FROM identity.users WHERE email = @v);", request.AdminEmail, ct))
+            // One address, one account (P5 spec 09b, T4.8). This scope's RLS shows only the
+            // tenant being created, so this pre-check can never see a staff row or another
+            // tenant; the wall is the global uq_users_email, and the 23505 catch below turns
+            // its refusal into EmailTaken.
+            if (await ExistsAsync(conn, tx,
+                "SELECT EXISTS(SELECT 1 FROM identity.users WHERE email = @v);",
+                request.AdminEmail, ct))
                 return Result<TenantRegistrationResult>.Failure(IdentityErrors.EmailTaken);
 
             await using (var cmd = new NpgsqlCommand("""

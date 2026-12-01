@@ -1,8 +1,6 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { TranslocoService } from '@jsverse/transloco';
 import { catchError, of } from 'rxjs';
-import { API_BASE } from '../api/api.config';
 import { AuthService } from '../auth/auth.service';
 import { AppLocale, normalizeLocale } from '../auth/auth.models';
 import { NoticeService } from '../ui/notice.service';
@@ -31,10 +29,8 @@ function readStoredLocale(): AppLocale | null {
 @Injectable({ providedIn: 'root' })
 export class LocaleService {
   private readonly transloco = inject(TranslocoService);
-  private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly notice = inject(NoticeService);
-  private readonly base = inject(API_BASE);
 
   private readonly current = signal<AppLocale>('en');
   readonly locale = this.current.asReadonly();
@@ -110,10 +106,8 @@ export class LocaleService {
     if (!user) return;
 
     this.auth.updateLocale(locale);
-    this.http
-      .patch(`${this.base}/api/v1/tenants/${user.tenantId}/users/${user.userId}/locale`, {
-        locale,
-      })
+    this.auth
+      .changeLocale(locale)
       .pipe(
         catchError(() => {
           // Keep the language the user is reading in; the server may disagree.

@@ -107,14 +107,14 @@ describe('authInterceptor', () => {
     let failure: unknown = null;
 
     client
-      .patch('/api/v1/auth/t1/users/u1/password', {
+      .patch('/api/v1/auth/password', {
         currentPassword: 'WrongHorse1',
         newPassword: 'GoodPass12',
       })
       .subscribe({ error: (error: unknown) => (failure = error) });
 
     http
-      .expectOne('/api/v1/auth/t1/users/u1/password')
+      .expectOne('/api/v1/auth/password')
       .flush({ code: 'identity:invalid_credentials' }, { status: 401, statusText: 'Unauthorized' });
 
     // no /auth/refresh, no retry, no navigation: verify() proves the absence
@@ -130,19 +130,19 @@ describe('authInterceptor', () => {
     let completed = false;
 
     client
-      .patch('/api/v1/auth/t1/users/u1/password', {
+      .patch('/api/v1/auth/password', {
         currentPassword: 'CorrectHorse1',
         newPassword: 'GoodPass12',
       })
       .subscribe({ complete: () => (completed = true) });
 
     http
-      .expectOne('/api/v1/auth/t1/users/u1/password')
+      .expectOne('/api/v1/auth/password')
       .flush({}, { status: 401, statusText: 'Unauthorized' });
 
     http.expectOne('/api/v1/auth/refresh').flush({ ...SESSION, accessToken: 'access-2' });
 
-    const retry = http.expectOne('/api/v1/auth/t1/users/u1/password');
+    const retry = http.expectOne('/api/v1/auth/password');
     expect(retry.request.headers.get('Authorization')).toBe('Bearer access-2');
     retry.flush(null, { status: 204, statusText: 'No Content' });
 

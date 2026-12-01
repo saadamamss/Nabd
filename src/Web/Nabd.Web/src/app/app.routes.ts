@@ -7,7 +7,11 @@ import { ForgotPasswordPage } from './pages/forgot-password/forgot-password';
 import { ResetPasswordPage } from './pages/reset-password/reset-password';
 import { AccountPage } from './pages/settings/account';
 import { NotificationsPage } from './pages/settings/notifications/notifications';
-import { StubPage } from './pages/stub-page/stub-page';
+import { PlatformPage } from './pages/platform/platform';
+import { PlatformUsersPage } from './pages/platform-users/platform-users';
+import { PlatformAdminsPage } from './pages/platform-admins/platform-admins';
+import { PlatformSettingsPage } from './pages/platform-settings/platform-settings';
+import { PlatformFeedbackPage } from './pages/platform/platform-feedback';
 import { UsersPage } from './pages/users/users';
 import { AssetsPage } from './pages/assets/assets';
 import { DevicesPage } from './pages/devices/devices';
@@ -48,10 +52,33 @@ export const routes: Routes = [
       { path: 'settings/account', component: AccountPage },
       // P5 spec 08: the user's own Telegram channel (FR-38), all roles.
       { path: 'settings/notifications', component: NotificationsPage },
+      // P5 spec 09: the fleet console replaced the stub — route + guard were 01's.
       {
         path: 'platform',
-        component: StubPage,
-        data: { page: 'platform' },
+        component: PlatformPage,
+        canActivate: [platformGuard],
+      },
+      // P5 spec 09b S7b: the fleet-wide customer accounts, over S4's doors.
+      {
+        path: 'platform/users',
+        component: PlatformUsersPage,
+        canActivate: [platformGuard],
+      },
+      // P5 spec 09b S7c: the staff accounts and the staff realm's own settings.
+      {
+        path: 'platform/admins',
+        component: PlatformAdminsPage,
+        canActivate: [platformGuard],
+      },
+      {
+        path: 'platform/settings',
+        component: PlatformSettingsPage,
+        canActivate: [platformGuard],
+      },
+      // P5 spec 09 S3 (`D-fb-screen`): the owner's read over spec 06's door.
+      {
+        path: 'platform/feedback',
+        component: PlatformFeedbackPage,
         canActivate: [platformGuard],
       },
     ],

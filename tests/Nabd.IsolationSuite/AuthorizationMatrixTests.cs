@@ -1,5 +1,6 @@
 namespace Nabd.IsolationSuite;
 
+using System.Reflection;
 using Nabd.Identity.Contracts;
 using Xunit;
 
@@ -8,21 +9,28 @@ using Xunit;
 // Failing-first: written before Nabd.Identity.Contracts.Authorization exists.
 // These are the VALVE seats: each row pins a verdict the removal drills will
 // deliberately knock out later.
+//
+// P5 spec 09b S3 made the ladders disjoint. The old platform "superset" row and
+// the "platform may cross tenants" assert were the dual role in test form; they
+// are replaced by T3.5–T3.8 below, not reworded.
 
 public sealed class AuthorizationMatrixTests
 {
-    // ---- viewer = read-only everywhere, plus the two honest self-service ops --
+    // Every public Operations constant — the sweep unit for the row facts.
+    private static string[] EveryOperation() =>
+        typeof(Operations)
+            .GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string))
+            .Select(f => (string)f.GetValue(null)!)
+            .ToArray();
+
+    // ---- viewer = read-only everywhere ---------------------------------------
 
     [Theory]
     [InlineData(Operations.TenantRead)]
     [InlineData(Operations.UserRead)]
     public void viewer_may_read(string op) =>
         Assert.True(AuthorizationMatrix.Allows("viewer", op), $"viewer must read: {op}");
-
-    [Fact]
-    public void viewer_may_set_own_locale() =>
-        // the API door stays Viewer (self-service; the SERVICE enforces own-user)
-        Assert.True(AuthorizationMatrix.Allows("viewer", Operations.UserLocaleSet));
 
     [Theory]
     [InlineData(Operations.UserCreate)]
@@ -39,22 +47,49 @@ public sealed class AuthorizationMatrixTests
     [InlineData(Operations.UserCreate)]
     [InlineData(Operations.UserDelete)]
     [InlineData(Operations.UserRoleSet)]
-    [InlineData(Operations.UserLocaleSet)]
+    [InlineData(Operations.UserLocaleSetOthers)]
     public void tenant_admin_reaches_the_management_ops(string op) =>
         Assert.True(AuthorizationMatrix.Allows("tenant_admin", op), op);
 
-    // ---- platform_admin = full row; the CROSSING is audited, not forbidden ---
-    // (§5 row 3: the admin exception is audited, not silent — services log it)
+    // ---- T3.5: the rows are DISJOINT — no role can hold two realms -----------
 
-    [Theory]
-    [InlineData(Operations.TenantRead)]
-    [InlineData(Operations.UserRead)]
-    [InlineData(Operations.UserCreate)]
-    [InlineData(Operations.UserDelete)]
-    [InlineData(Operations.UserRoleSet)]
-    [InlineData(Operations.UserLocaleSet)]
-    public void platform_admin_superset(string op) =>
-        Assert.True(AuthorizationMatrix.Allows("platform_admin", op), op);
+    [Fact]
+    public void the_tenant_rows_and_the_platform_row_are_disjoint()
+    {
+        foreach (var op in EveryOperation())
+        {
+            Assert.False(
+                AuthorizationMatrix.Allows("viewer", op) && AuthorizationMatrix.Allows("platform_admin", op),
+                $"viewer ∩ platform_admin must be empty, but both hold '{op}'");
+            Assert.False(
+                AuthorizationMatrix.Allows("tenant_admin", op) && AuthorizationMatrix.Allows("platform_admin", op),
+                $"tenant_admin ∩ platform_admin must be empty, but both hold '{op}'");
+        }
+    }
+
+    // ---- T3.8: the platform row is EXACTLY the audited lane's declared family --
+    // Nothing tenant-shaped remains, so the crossing cannot be inherited by
+    // holding the platform role. The set is a pin, so it grows ONE slice at a
+    // time, spell it out: S4a's two `.all` ops, S4b's three, S5a's four admins'
+    // ops (declared together, bodies split S5a/S5b) — an op that appears without a
+    // slice touching this line is drift, not progress.
+
+    [Fact]
+    public void the_platform_row_is_exactly_the_audited_lane()
+    {
+        HashSet<string> audited =
+        [
+            Operations.TenantList, Operations.TenantDisable,
+            Operations.TenantEnable, Operations.FeedbackRead,
+            Operations.UserListAll, Operations.UserCreateAll,   // S4a
+            Operations.UserRoleSetAll, Operations.UserLocaleSetAll, Operations.UserDeleteAll, // S4b
+            Operations.PlatformAdminList, Operations.PlatformAdminCreate,
+            Operations.PlatformAdminUpdate, Operations.PlatformAdminDelete,   // S5a
+        ];
+
+        foreach (var op in EveryOperation())
+            Assert.Equal(audited.Contains(op), AuthorizationMatrix.Allows("platform_admin", op));
+    }
 
     // ---- unknown roles deny hard (fail-shut by default, like the walls) ------
 
@@ -69,6 +104,9 @@ public sealed class AuthorizationMatrixTests
 
     private static CallerContext Acting(string role, Guid tenantId) =>
         new(Guid.NewGuid(), tenantId, [role]);
+
+    private static PlatformCaller Staff(params string[] roles) =>
+        new(Guid.NewGuid(), roles);
 
     [Fact]
     public void assert_passes_when_role_and_tenant_align()
@@ -97,12 +135,31 @@ public sealed class AuthorizationMatrixTests
         Assert.Equal(IdentityErrors.CrossTenantTarget, error);
     }
 
+    // ---- T3.6: one account, one role — a two-role caller is refused ----------
+
     [Fact]
-    public void assert_lets_platform_admin_cross_tenants()
+    public void assert_refuses_a_caller_with_two_roles()
     {
-        // the audited exception — matrix-mathematical yes; services own the LOG
-        string? error = PermissionMatrix.Assert(Acting("platform_admin", Guid.NewGuid()),
-            Operations.UserDelete, targetTenantId: Guid.NewGuid());
-        Assert.Null(error);
+        var tenantId = Guid.NewGuid();
+        var two = new CallerContext(Guid.NewGuid(), tenantId, ["tenant_admin", "viewer"]);
+
+        // even an op BOTH roles hold is refused: the refusal is the shape, not the verb
+        Assert.Equal(IdentityErrors.Forbidden,
+            PermissionMatrix.Assert(two, Operations.UserRead, tenantId));
+    }
+
+    // ---- T3.7: AssertPlatform has no tenant comparison and no exemptions -----
+
+    [Fact]
+    public void assert_platform_refuses_a_tenant_role_and_an_op_outside_the_row()
+    {
+        Assert.Equal(IdentityErrors.Forbidden,
+            PermissionMatrix.AssertPlatform(Staff("tenant_admin"), Operations.TenantList));
+
+        Assert.Equal(IdentityErrors.Forbidden,
+            PermissionMatrix.AssertPlatform(Staff("platform_admin"), Operations.UserRead));
+
+        Assert.Null(PermissionMatrix.AssertPlatform(
+            Staff("platform_admin"), Operations.TenantList));
     }
 }

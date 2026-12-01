@@ -51,6 +51,7 @@
   <Folder Name="/src/Tools/">
     <Project Path="src/Tools/Nabd.Simulator/Nabd.Simulator.csproj" />
     <Project Path="src/Tools/Nabd.Secrets/Nabd.Secrets.csproj" />
+    <Project Path="src/Tools/Nabd.BootstrapPlatformAdmin/Nabd.BootstrapPlatformAdmin.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Nabd.ArchTests/Nabd.ArchTests.csproj" />

@@ -28,6 +28,7 @@ public sealed class MeTelegramDoorTests
             new Claim("sub", UserId.ToString()),
             new Claim("tid", TenantId.ToString()),
             new Claim("roles", "tenant_admin"),
+            new Claim("scope", "tenant"),   // Caller.FromUser's tenant lane (spec 09b S2b)
         ], "test");
 
         return new MeTelegramController(channels)

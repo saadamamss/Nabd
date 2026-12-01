@@ -13,7 +13,7 @@ public sealed class AdminController(IPlatformTenantAdmin admin) : ControllerBase
     [HttpGet("tenants")]
     public async Task<IActionResult> ListTenants(CancellationToken ct = default)
     {
-        var caller = Caller.FromUser(User);
+        var caller = Caller.PlatformFromUser(User);
         if (caller is null) return Unauthorized();
         var result = await admin.ListTenantsAsync(caller, ct);
         return result.IsSuccess ? Ok(result.Value) : Translate(result.Error!);
@@ -29,7 +29,7 @@ public sealed class AdminController(IPlatformTenantAdmin admin) : ControllerBase
     public async Task<IActionResult> ListFeedback(
         [FromQuery] int? limit = null, CancellationToken ct = default)
     {
-        var caller = Caller.FromUser(User);
+        var caller = Caller.PlatformFromUser(User);
         if (caller is null) return Unauthorized();
 
         var result = await admin.ListFeedbackAsync(caller, limit ?? FeedbackReadLimits.Default, ct);
@@ -40,7 +40,7 @@ public sealed class AdminController(IPlatformTenantAdmin admin) : ControllerBase
     [HttpPost("tenants/{tenantId:guid}/disable")]
     public async Task<IActionResult> DisableTenant(Guid tenantId, CancellationToken ct = default)
     {
-        var caller = Caller.FromUser(User);
+        var caller = Caller.PlatformFromUser(User);
         if (caller is null) return Unauthorized();
 
         var result = await admin.DisableTenantAsync(caller, tenantId, ct);
@@ -52,7 +52,7 @@ public sealed class AdminController(IPlatformTenantAdmin admin) : ControllerBase
     [HttpPost("tenants/{tenantId:guid}/enable")]
     public async Task<IActionResult> EnableTenant(Guid tenantId, CancellationToken ct = default)
     {
-        var caller = Caller.FromUser(User);
+        var caller = Caller.PlatformFromUser(User);
         if (caller is null) return Unauthorized();
 
         var result = await admin.EnableTenantAsync(caller, tenantId, ct);

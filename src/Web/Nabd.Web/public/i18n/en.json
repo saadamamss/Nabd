@@ -230,7 +230,10 @@
     "assets": "Assets",
     "alerts": "Alerts",
     "settings": "Settings",
-    "platform": "Platform"
+    "platform": "Platform",
+    "platformUsers": "Platform users",
+    "platformAdmins": "Platform admins",
+    "platformSettings": "Platform settings"
   },
   "dashboard": {
     "title": "Live status",
@@ -368,10 +371,6 @@
     "alerts": {
       "title": "Alerts",
       "body": "The alert feed arrives in a later step."
-    },
-    "platform": {
-      "title": "Platform",
-      "body": "The platform console arrives in a later step."
     }
   },
   "settings": {
@@ -426,6 +425,8 @@
     "emailTaken": "That email is already used in this workspace.",
     "slugTaken": "That workspace address is already taken.",
     "lastAdmin": "This is the last workspace admin. Promote someone else first.",
+    "platformExists": "A staff account already exists — the one-time setup is closed.",
+    "platformLastAdmin": "This is the last platform admin. Invite someone else first.",
     "selfDelete": "You cannot remove your own account.",
     "invalidLocale": "That language is not supported.",
     "roleUnknown": "That role is not assignable here.",
@@ -449,7 +450,8 @@
     "feedbackEmail": "That contact email is not valid.",
     "feedbackLocale": "That language is not supported.",
     "feedbackPage": "This page's address is too long to attach.",
-    "rateLimited": "You are sending too quickly. Try again shortly."
+    "rateLimited": "You are sending too quickly. Try again shortly.",
+    "tenantDisabled": "This workspace is disabled. Ask the platform administrator to enable it."
   },
   "toast": {
     "created": "Added.",
@@ -467,7 +469,9 @@
     "ruleDeleted": "Rule deleted.",
     "guardSaved": "Offline guard saved.",
     "alertAcknowledged": "Alert acknowledged.",
-    "alertResolved": "Alert resolved."
+    "alertResolved": "Alert resolved.",
+    "tenantDisabled": "Workspace disabled.",
+    "tenantEnabled": "Workspace enabled."
   },
   "feedback": {
     "open": "Send feedback",
@@ -482,5 +486,78 @@
     "sending": "Sending…",
     "sent": "Thanks — your feedback was sent.",
     "retryIn": "Please wait {{seconds}} s before sending again."
+  },
+  "platform": {
+    "title": "Platform console",
+    "body": "Every workspace on this deployment, with the usage the audited admin lane can prove: active assets, the device credentials each workspace holds, and readings in the last 24 hours.",
+    "refresh": "Refresh",
+    "totals": "Fleet totals",
+    "tenants": "Workspaces",
+    "disabledCount": "Disabled",
+    "activeAssets": "Active assets",
+    "activeDevices": "Active devices",
+    "readings24h": "Readings / 24 h",
+    "locale": "Language",
+    "created": "Created",
+    "status": "Status",
+    "isActive": "Active",
+    "isDisabled": "Disabled",
+    "disable": "Disable",
+    "enable": "Enable",
+    "disableTitle": "Disable {{name}}?",
+    "disableBody": "Blocks new sign-ins and ends open sessions at their next renewal — a disabled workspace's refresh is refused and its session closed. An access token already issued lives up to 15 minutes. It does not stop ingestion, rules or alerting.",
+    "enableTitle": "Enable {{name}}?",
+    "enableBody": "Members can sign in again and sessions renew. Ingestion and alerting were never stopped.",
+    "empty": "No workspaces on this deployment yet.",
+    "usageHint": "Active devices counts the credentials a workspace holds (token not revoked and device active). A device under an archived asset stays counted while its credential is live.",
+    "feedback": {
+      "open": "Feedback",
+      "title": "Feedback",
+      "body": "What operators sent from inside their workspaces. The author and workspace are stamped at send time, so a message outlives the account.",
+      "back": "Back to the fleet",
+      "workspace": "Workspace",
+      "author": "Author",
+      "page": "Page",
+      "received": "Received",
+      "message": "Message",
+      "count": "{{shown}} of {{total}}",
+      "empty": "No feedback has been sent yet.",
+      "refresh": "Refresh"
+    },
+    "users": {
+      "title": "Platform users",
+      "body": "Every customer account on this deployment. The staff accounts live on the admins page; these doors cannot reach one.",
+      "email": "Email",
+      "name": "Display name",
+      "tenant": "Workspace",
+      "role": "Role",
+      "locale": "Language",
+      "created": "Created",
+      "create": "Create user",
+      "delete": "Delete",
+      "empty": "No customer accounts match this filter.",
+      "allTenants": "All workspaces",
+      "count": "{{shown}} of {{total}}"
+    },
+    "admins": {
+      "title": "Platform admins",
+      "body": "The staff accounts that run this deployment. An invitation creates the account without a password — the emailed link is how its first one is set.",
+      "invite": "Invite admin",
+      "edit": "Edit",
+      "delete": "Delete admin",
+      "deleteBody": "Remove {{email}}? Its sessions end and the address is freed.",
+      "invited": "Invitation sent.",
+      "resend": "Resend invitation",
+      "saved": "Changes saved."
+    },
+    "settings": {
+      "title": "Platform settings",
+      "password": "Password",
+      "current": "Current password",
+      "new": "New password",
+      "save": "Save",
+      "saved": "Password changed. Sign in again with the new one.",
+      "language": "Language"
+    }
   }
 }

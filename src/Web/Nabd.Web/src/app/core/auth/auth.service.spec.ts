@@ -14,6 +14,17 @@ const SESSION = {
   accessToken: 'access-1',
 };
 
+const PLATFORM_SESSION = {
+  user: {
+    userId: 'u2',
+    tenantId: null,
+    email: 'owner@nabd.test',
+    role: 'platform_admin',
+    locale: 'en',
+  },
+  accessToken: 'access-2',
+};
+
 describe('AuthService', () => {
   let auth: AuthService;
   let http: HttpTestingController;
@@ -55,6 +66,53 @@ describe('AuthService', () => {
 
     expect(auth.accessToken()).toBe('access-2');
     expect(sessionStorage.getItem('nabd.refresh')).toBeNull();
+  });
+
+  it('T7.5 a staff session refreshes on the same single door as a customer', () => {
+    auth.apply(PLATFORM_SESSION);
+
+    auth.refresh().subscribe();
+
+    const request = http.expectOne('/api/v1/auth/refresh');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.withCredentials).toBe(true);
+
+    request.flush({ ...PLATFORM_SESSION, accessToken: 'access-3' });
+
+    expect(auth.user()?.tenantId).toBeNull();
+    expect(auth.accessToken()).toBe('access-3');
+  });
+
+  it('names an absent tenant as the platform realm (WhenWritingNull drops it)', () => {
+    auth.apply(PLATFORM_SESSION);
+
+    auth.refresh().subscribe();
+
+    // The wire has no `tenantId` key at all for a staff session; the snapshot
+    // must still say null, or every realm check reads `undefined`.
+    http.expectOne('/api/v1/auth/refresh').flush({
+      user: {
+        userId: 'u2',
+        email: 'owner@nabd.test',
+        role: 'platform_admin',
+        locale: 'en',
+      },
+      accessToken: 'access-3',
+    });
+
+    expect(auth.user()?.tenantId).toBeNull();
+  });
+
+  it('logout posts to the one door and clears the session', () => {
+    auth.apply(PLATFORM_SESSION);
+
+    auth.logout().subscribe();
+
+    const request = http.expectOne('/api/v1/auth/logout');
+    expect(request.request.withCredentials).toBe(true);
+    request.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(auth.user()).toBeNull();
   });
 
   it('logout clears local state before the server answers and sends no token', () => {
@@ -109,7 +167,7 @@ describe('AuthService', () => {
 
     auth.changePassword('CorrectHorse1', 'GoodPass12').subscribe();
 
-    const request = http.expectOne('/api/v1/auth/t1/users/u1/password');
+    const request = http.expectOne('/api/v1/auth/password');
     expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual({
       currentPassword: 'CorrectHorse1',

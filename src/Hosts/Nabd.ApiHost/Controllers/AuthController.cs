@@ -18,6 +18,8 @@ public sealed record JsonResetConfirm(string token, string NewPassword);
 /// <summary>
 /// The pre-auth doors (P1 spec 03): login / refresh / logout. No caller context,
 /// no dev-caller lane, no role attributes — proof here is credentials only.
+/// One door for both realms (spec 09b): a staff account logs in here too, and the one
+/// refresh cookie serves either realm, because one browser holds one session at a time.
 /// Both RFC walls live: row 7 anti-enumeration (one body for every denial) and
 /// row 5 brute-force backoff (429 + the delay band the service composed).
 /// </summary>
@@ -34,6 +36,8 @@ public sealed class AuthController(IUserAuthentication auth, IWebHostEnvironment
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] JsonLogin body, CancellationToken ct)
     {
+        // One door for both realms (spec 09b): the address resolves to one row, and that row's
+        // tenant_id decides the token shape. The client names no realm.
         var result = await auth.LoginAsync(new LoginRequest(body.Email, body.Password, Request.HttpContext.Connection.RemoteIpAddress?.ToString()), ct);
         return result.IsSuccess ? Issue(result.Value) : Translate(result.Error!);
     }
@@ -92,16 +96,30 @@ public sealed class AuthController(IUserAuthentication auth, IWebHostEnvironment
     private void ClearRefreshCookie() =>
         Response.Cookies.Delete(RefreshCookie, RefreshCookieOptions());
 
-    [Viewer(Operations.PasswordChange)]
-    [HttpPatch("{tenantId:guid}/users/{userId:guid}/password")]
-    public async Task<IActionResult> ChangePassword(Guid tenantId, Guid userId, [FromBody] JsonPasswordChange body, CancellationToken ct)
+    // The self doors (spec 09b S2c): no tenant and no target in the URL. The id comes
+    // from the caller's own token — a staff token has no tid, and must still answer.
+    [Self]
+    [HttpPatch("password")]
+    public async Task<IActionResult> ChangePassword([FromBody] JsonPasswordChange body, CancellationToken ct)
     {
-        var caller = Caller.FromUser(User);
-        if (caller is null) return Unauthorized();
+        var userId = Caller.SelfUserId(User);
+        if (userId is null) return Unauthorized();
 
-        var result = await auth.ChangePasswordAsync(caller, tenantId, userId, new ChangePasswordRequest(body.CurrentPassword, body.NewPassword), ct);
+        var result = await auth.ChangePasswordAsync(userId.Value, new ChangePasswordRequest(body.CurrentPassword, body.NewPassword), ct);
 
         return result.IsSuccess ? NoContent() : Translate(result.Error!); // Error! is the established controller-side contract (mirrors IdentityController)
+    }
+
+    [Self]
+    [HttpPatch("locale")]
+    public async Task<IActionResult> SetOwnLocale([FromBody] LocaleUpdateJson body, CancellationToken ct)
+    {
+        var userId = Caller.SelfUserId(User);
+        if (userId is null) return Unauthorized();
+
+        var result = await auth.SetOwnLocaleAsync(userId.Value, body.Locale, ct);
+
+        return result.IsSuccess ? NoContent() : Translate(result.Error!);
     }
 
     [AllowAnonymous]

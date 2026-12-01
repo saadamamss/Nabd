@@ -3,7 +3,7 @@
     <div class="sidebar-head">
       <a
         class="brand"
-        routerLink="/overview"
+        [routerLink]="homePath()"
         [attr.aria-label]="'app.name' | transloco"
         [attr.title]="collapsed() ? ('app.name' | transloco) : null"
         (click)="closeMenu()"
@@ -54,6 +54,7 @@
           class="nav-link"
           [routerLink]="item.path"
           routerLinkActive="is-active"
+          [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
           [attr.aria-label]="item.key | transloco"
           [attr.title]="collapsed() ? (item.key | transloco) : null"
           (click)="closeMenu()"

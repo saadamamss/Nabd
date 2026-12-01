@@ -141,13 +141,12 @@ public sealed class AuthWallTests(PostgresFixture pg) : IClassFixture<PostgresFi
     {
         var t = await RegisterAsync("k");
         var auth = NewAuth();
-        var tenantId = t.Tenant.TenantId;
         var userId = t.AdminUser.UserId;
 
-        // seed a row that was born dead (expiry in the past) — inside a real
-        // tenant scope, exactly like the service's own INSERT would run.
+        // seed a row that was born dead (expiry in the past) — inside the USER scope,
+        // exactly like the service's own INSERT after 0035 (the policy is user-walled).
         var deadToken = RefreshTokenMint.New();
-        var (conn, tx) = await pg.Db.OpenTenantScopeAsync(tenantId);
+        var (conn, tx) = await pg.Db.OpenUserScopeAsync(userId);
         try
         {
             await using (var cmd = new NpgsqlCommand(
@@ -203,9 +202,7 @@ public sealed class AuthWallTests(PostgresFixture pg) : IClassFixture<PostgresFi
     {
         var t = await RegisterAsync("l");
         var auth = NewAuth();
-        var tenantId = t.Tenant.TenantId;
         var adminId = t.AdminUser.UserId;
-        var acting = new CallerContext(adminId, tenantId, ["tenant_admin"]);
 
         var login = await auth.LoginAsync(new LoginRequest(t.AdminUser.Email, "CorrectHorse1", "10.0.0.4"));
         Assert.True(login.IsSuccess, login.Error ?? "login refused");
@@ -213,7 +210,7 @@ public sealed class AuthWallTests(PostgresFixture pg) : IClassFixture<PostgresFi
 
         // theft-style attempt: WRONG current password must change nothing
         var theft = await auth.ChangePasswordAsync(
-            acting, tenantId, adminId, new ChangePasswordRequest("TotallyWrong99", "CorrectHorse2"));
+            adminId, new ChangePasswordRequest("TotallyWrong99", "CorrectHorse2"));
         Assert.False(theft.IsSuccess);
         Assert.Equal(IdentityErrors.InvalidCredentials, theft.Error);
 
@@ -222,7 +219,7 @@ public sealed class AuthWallTests(PostgresFixture pg) : IClassFixture<PostgresFi
 
         // the real change
         var change = await auth.ChangePasswordAsync(
-            acting, tenantId, adminId, new ChangePasswordRequest("CorrectHorse1", "CorrectHorse2"));
+            adminId, new ChangePasswordRequest("CorrectHorse1", "CorrectHorse2"));
         Assert.True(change.IsSuccess, change.Error ?? "change refused");
 
         // the pre-change lease is dead (revoked-ALL, not decayed)
@@ -244,15 +241,13 @@ public sealed class AuthWallTests(PostgresFixture pg) : IClassFixture<PostgresFi
     {
         var t = await RegisterAsync("n");
         var auth = NewAuth();
-        var tenantId = t.Tenant.TenantId;
         var adminId = t.AdminUser.UserId;
-        var acting = new CallerContext(adminId, tenantId, ["tenant_admin"]);
 
         // the CURRENT password is right; the only failure is the public length law,
         // so the answer is 400 weak_password — NOT the 401 wrong-current answer
         // (spec 07 S1: the two legs used to share one branch and one lie)
         var weak = await auth.ChangePasswordAsync(
-            acting, tenantId, adminId, new ChangePasswordRequest("CorrectHorse1", "Seven77"));
+            adminId, new ChangePasswordRequest("CorrectHorse1", "Seven77"));
         Assert.False(weak.IsSuccess);
         Assert.Equal(IdentityErrors.WeakPassword, weak.Error);
 

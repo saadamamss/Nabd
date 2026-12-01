@@ -14,24 +14,30 @@ public static class Policies
     public const string Internal = "internal";
     /// <summary>P5 spec 03: an authenticated token that also names its tenant.</summary>
     public const string HubTenant = "hub_tenant";
+    /// <summary>P5 spec 09b S2c: the caller acting on THEIR OWN row — any authenticated realm.</summary>
+    public const string Self = "self";
 }
 
 // P1 spec 04 — THE policy registry (one definition, law #27): Program registers
 // from here, and RouteWallTests reads THIS table instead of its own copy — a
 // test-side duplicate could drift silently; a shared table cannot.
-// The ladder is wide→narrow: viewer (all roles) → tenant_admin (two) →
-// platform_admin (one). Wide doors only ever grant operations the matrix
-// double-checks in the service (RouteWallTests drift detector).
+// P5 spec 09b S3: TWO disjoint ladders, not one wide→narrow ladder. A token holds
+// one role, so it passes exactly one realm's doors; the matrix still double-checks
+// every operation the door admits (RouteWallTests drift detector).
 public static class PolicyBook
 {
     /// <summary>policy name → the roles whose JWT makes the door pass.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Admits =
         new Dictionary<string, string[]>
         {
-            [Policies.Viewer] = ["viewer", "tenant_admin", "platform_admin"],
-            [Policies.TenantAdmin] = ["tenant_admin", "platform_admin"],
+            [Policies.Viewer] = ["viewer", "tenant_admin"],
+            [Policies.TenantAdmin] = ["tenant_admin"],
             [Policies.PlatformAdmin] = ["platform_admin"],
-            [Policies.Internal] = []
+            [Policies.Internal] = [],
+            // An EMPTY ladder, not a missing entry: the book is the one registry, and
+            // RouteWallTests fact 4 asserts its keys. The self door is not a role; it is
+            // "you", and the service never accepts a target parameter to say otherwise.
+            [Policies.Self] = []
         };
 
     public static void Register(AuthorizationOptions options)
@@ -51,6 +57,11 @@ public static class PolicyBook
 
         // the internal wall: a requirement, not a role — the handler decides
         options.AddPolicy(Policies.Internal, p => p.AddRequirements(new InternalRequirement()));
+
+        // The empty ladder above is skipped by the loop, so the self wall needs its
+        // own explicit branch BEFORE that skip would matter: without it every [Self]
+        // door answers 500 (unknown policy), not 401.
+        options.AddPolicy(Policies.Self, p => p.RequireAuthenticatedUser());
 
         // P5 spec 03 (B6): the dashboard hub's tenant group is built from `tid`.
         // Refusing a tid-less token AT THE HANDSHAKE (401/403) is honest: the
@@ -79,6 +90,13 @@ public sealed class PlatformAdminAttribute(string operation) : AuthorizeAttribut
 {
     public string Operation { get; } = operation;
 }
+
+/// <summary>
+/// P5 spec 09b S2c — the caller's own row, in either realm. No operation name:
+/// self-service is not a role op, and S3 removed the constants that pretended it was.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class SelfAttribute() : AuthorizeAttribute(Policies.Self);
 
 
 // P2 spec 05 — the shared secret, read ONCE at startup, fail-shut: unconfigured

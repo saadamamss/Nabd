@@ -86,22 +86,22 @@ public sealed class FeedbackReadDoorTests : IClassFixture<PostgresFixture>, IDis
     }
 
     /// <summary>
-    /// The matrix has no door that ASSIGNS platform_admin (FR-03), so the suite
-    /// makes the directory row itself, then logs in for real — the token's single
-    /// `roles` claim is what the wall reads (S2's trick, reused).
+    /// P5 spec 09b S3: the owner seat is a REAL staff row (tenant_id IS NULL) that
+    /// logs in through the platform realm. 0036 forbids the old promoted tenant role;
+    /// the token's two claims (scope=platform, no tid) are what the wall reads.
     /// </summary>
-    private async Task<Seat> PromoteToPlatformAsync(Tenant tenant)
+    private async Task<Seat> StaffLoginAsync()
     {
-        await using (var conn = await OwnerAsync())
-        await using (var cmd = new NpgsqlCommand(
-            "UPDATE identity.user_roles SET role_code = 'platform_admin' WHERE user_id = @u AND tenant_id = @t",
-            conn))
-        {
-            cmd.Parameters.AddWithValue("u", tenant.AdminId);
-            cmd.Parameters.AddWithValue("t", tenant.Id);
-            Assert.Equal(1, await cmd.ExecuteNonQueryAsync());
-        }
-        return await LoginAsync(tenant.AdminEmail, tenant.AdminPassword);
+        var email = $"{Uid()}-staff@fb-read.test";
+        await _pg.CreatePlatformAdminAsync(email, "StaffHorse1!");
+
+        var login = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
+            new { email, password = "StaffHorse1!" });
+        Assert.True(login.IsSuccessStatusCode, $"staff login → {(int)login.StatusCode}");
+
+        var root = JsonDocument.Parse(await login.Content.ReadAsStringAsync()).RootElement;
+        return new Seat(email, root.GetProperty("accessToken").GetString()!,
+            root.GetProperty("user").GetProperty("userId").GetGuid());
     }
 
     private async Task<Seat> CreateViewerAsync(Tenant tenant, string adminToken)
@@ -196,7 +196,7 @@ public sealed class FeedbackReadDoorTests : IClassFixture<PostgresFixture>, IDis
         await AgeAsync("A newer", 2);
         await SubmitAsync(bAdmin.Token, Body("B newest", locale: "en"));
 
-        var platform = await PromoteToPlatformAsync(a);
+        var platform = await StaffLoginAsync();
 
         var expectedTotal = await TotalAsync();
         Assert.True(expectedTotal >= 3, $"setup wrote {expectedTotal} rows");
@@ -254,7 +254,7 @@ public sealed class FeedbackReadDoorTests : IClassFixture<PostgresFixture>, IDis
         var admin = await LoginAsync(tenant.AdminEmail, tenant.AdminPassword);
         await SubmitAsync(admin.Token, Body("paging row"));
 
-        var platform = await PromoteToPlatformAsync(tenant);
+        var platform = await StaffLoginAsync();
         var expectedTotal = await TotalAsync();
         Assert.True(expectedTotal >= 1);
 
@@ -272,7 +272,7 @@ public sealed class FeedbackReadDoorTests : IClassFixture<PostgresFixture>, IDis
     public async Task an_invalid_limit_is_422_feedback_invalid_limit()
     {
         var tenant = await RegisterAsync();
-        var platform = await PromoteToPlatformAsync(tenant);
+        var platform = await StaffLoginAsync();
 
         foreach (var limit in new[] { 0, -1, 201, 999 })
         {
@@ -305,7 +305,7 @@ public sealed class FeedbackReadDoorTests : IClassFixture<PostgresFixture>, IDis
             $"/api/v1/tenants/{tenant.Id}/users/{viewer.UserId}", null, admin.Token);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
-        var platform = await PromoteToPlatformAsync(tenant);
+        var platform = await StaffLoginAsync();
         var read = await SendAsync(HttpMethod.Get, "/api/v1/platform/feedback?limit=200",
             null, platform.Token);
         Assert.Equal(HttpStatusCode.OK, read.StatusCode);
@@ -327,8 +327,7 @@ public sealed class FeedbackReadDoorTests : IClassFixture<PostgresFixture>, IDis
         var admin = new PlatformTenantAdmin(_pg.Admin, log);
 
         var actor = Guid.NewGuid();
-        var tenant = Guid.NewGuid();
-        var platform = new CallerContext(actor, tenant, ["platform_admin"]);
+        var platform = new PlatformCaller(actor, ["platform_admin"]);
 
         var ok = await admin.ListFeedbackAsync(platform, FeedbackReadLimits.Default);
         Assert.True(ok.IsSuccess, ok.Error);
@@ -341,7 +340,7 @@ public sealed class FeedbackReadDoorTests : IClassFixture<PostgresFixture>, IDis
         Assert.Matches(@"listed=\d+", line);
 
         // a refused crossing is recorded too (plan/04 §10: the shield records the attempt)
-        var denied = await admin.ListFeedbackAsync(new CallerContext(actor, tenant, ["viewer"]), 50);
+        var denied = await admin.ListFeedbackAsync(new PlatformCaller(actor, ["viewer"]), 50);
         Assert.False(denied.IsSuccess);
         Assert.Equal(IdentityErrors.Forbidden, denied.Error);
         Assert.Contains("outcome=denied", log.Lines[^1]);

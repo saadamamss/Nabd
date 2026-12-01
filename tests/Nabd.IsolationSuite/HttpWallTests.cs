@@ -36,6 +36,7 @@ public sealed class HttpWallTests : IClassFixture<PostgresFixture>, IDisposable
 
     private readonly WebApplicationFactory<Program> _factory;
     private readonly HttpClient _client;
+    private readonly PostgresFixture _pg;
 
     // xunit guarantees the ORDER this class depends on: the fixture's
     // InitializeAsync (container + env vars) completes BEFORE the test class
@@ -43,6 +44,7 @@ public sealed class HttpWallTests : IClassFixture<PostgresFixture>, IDisposable
     // the dev defaults.
     public HttpWallTests(PostgresFixture pg)
     {
+        _pg = pg;
         _factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(b => b.UseEnvironment("Development"));  // same shape as the owner's Postman runs
         _client = _factory.CreateClient();
@@ -269,22 +271,22 @@ public sealed class HttpWallTests : IClassFixture<PostgresFixture>, IDisposable
         // 7 chars with a correct current is 400 weak_password, a wrong current with
         // a legal new one is 401 invalid_credentials — and neither rotates anything
         var weakNew = await SendAsync(HttpMethod.Patch,
-            $"/api/v1/auth/{seed.T1}/users/{seed.U1Id}/password",
+            "/api/v1/auth/password",
             new { currentPassword = "CorrectHorse1!", newPassword = "Seven77" }, seed.U1Token);
         Assert.Equal(HttpStatusCode.BadRequest, weakNew.StatusCode);
         Assert.Contains(IdentityErrors.WeakPassword, await BodyAsync(weakNew));
 
         var wrongCurrent = await SendAsync(HttpMethod.Patch,
-            $"/api/v1/auth/{seed.T1}/users/{seed.U1Id}/password",
+            "/api/v1/auth/password",
             new { currentPassword = "TotallyWrong99", newPassword = "RotatedHorse22!" }, seed.U1Token);
         Assert.Equal(HttpStatusCode.Unauthorized, wrongCurrent.StatusCode);
         Assert.Contains(IdentityErrors.InvalidCredentials, await BodyAsync(wrongCurrent));
 
-        // auth half (spec 03): U1 rotates HIS OWN password (AssertSelf law —
-        // no user may rotate another's, the door takes the CALLER's id), 204 →
+        // auth half (spec 03; spec 09b S2c): U1 rotates HIS OWN password — the
+        // door takes the CALLER's id from the token, and no id rides the URL — 204 →
         // new password opens, old dies
         var change = await SendAsync(HttpMethod.Patch,
-            $"/api/v1/auth/{seed.T1}/users/{seed.U1Id}/password",
+            "/api/v1/auth/password",
             new { currentPassword = "CorrectHorse1!", newPassword = "RotatedHorse22!" }, seed.U1Token);
         Assert.Equal(HttpStatusCode.NoContent, change.StatusCode);
 
@@ -301,5 +303,58 @@ public sealed class HttpWallTests : IClassFixture<PostgresFixture>, IDisposable
         var reset = await SendAsync(HttpMethod.Post, "/api/v1/auth/reset-password",
             new { email = seed.U1Email });
         Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+    }
+
+    // ---- spec 09b S2a: the customer realm is unchanged, and the realm stays off the wire ----
+
+    // T2.1 — the snapshot keeps its six fields, and the mint still says scope=tenant + tid.
+    [Fact]
+    public async Task customer_login_keeps_its_snapshot_and_mints_a_tenant_scope_token()
+    {
+        var tenant = await RegisterAsync();
+
+        var login = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
+            new { email = tenant.AdminEmail, password = tenant.AdminPassword });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+
+        var root = JsonDocument.Parse(await BodyAsync(login)).RootElement;
+        var user = root.GetProperty("user");
+
+        var names = user.EnumerateObject().Select(p => p.Name).ToList();
+        Assert.Equal(6, names.Count);
+        Assert.Contains("userId", names);
+        Assert.Contains("tenantId", names);
+        Assert.Contains("email", names);
+        Assert.Contains("role", names);
+        Assert.Contains("locale", names);
+        Assert.Contains("displayName", names);
+        Assert.DoesNotContain("realm", names);          // the realm is the row, not a field
+
+        Assert.Equal(tenant.TenantId, user.GetProperty("tenantId").GetGuid());
+        Assert.Equal("tenant_admin", user.GetProperty("role").GetString());
+
+        var payload = new JwtSecurityTokenHandler()
+            .ReadJwtToken(root.GetProperty("accessToken").GetString()!).Payload;
+        Assert.Equal("tenant", payload["scope"]);
+        Assert.Equal(tenant.TenantId.ToString(), payload["tid"]);
+        Assert.Equal("tenant_admin", payload["roles"]);
+    }
+
+    // T2.3 — a wrong password for a staff address is the same generic denial as an unknown one:
+    // one door did not cost the anti-enumeration wall, it made it the only answer.
+    [Fact]
+    public async Task a_wrong_password_for_a_staff_address_gets_the_generic_denial()
+    {
+        var email = $"staff-{Uid()}@wall.test";
+        await _pg.CreatePlatformAdminAsync(email, "CorrectHorse1!");
+
+        var wrongPassword = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
+            new { email, password = "WrongHorse9!" });
+        var unknownAddress = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
+            new { email = $"{Uid()}-ghost@wall.test", password = "CorrectHorse1!" });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, wrongPassword.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, unknownAddress.StatusCode);
+        Assert.Equal(await BodyAsync(unknownAddress), await BodyAsync(wrongPassword));   // byte-identical
     }
 }

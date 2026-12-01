@@ -57,7 +57,8 @@ public sealed class RouteWallTests
                     null => "no wall attribute (deny-by-default violation)",
                     var w when w.Policy is not (Policies.Viewer
                         or Policies.TenantAdmin or Policies.PlatformAdmin
-                        or Policies.Internal)     // P2 spec 05: the broker doors' third authority
+                        or Policies.Internal     // P2 spec 05: the broker doors' third authority
+                        or Policies.Self)        // P5 spec 09b S2c: the caller's own row
                         => $"unknown policy '{w.Policy}'",
                     _ => null,
                 }))
@@ -73,18 +74,32 @@ public sealed class RouteWallTests
     [Fact]
     public void anonymous_doors_are_exactly_the_credentials_wall()
     {
+        // P5 spec 09b S2b: the club is pinned by (controller, action), not by method name —
+        // the platform session lane is deliberately the SAME four names behind a second
+        // route prefix (login/refresh/logout/reset), and a name-only list could not tell
+        // the two realm doors apart (nor notice a third silent twin).
         var named = Actions()
             .Where(a => IsAllowAnonymous(a.Action) && Wall(a.Action) is null)
-            .Select(a => a.Action.Name)
-            .OrderBy(x => x)
+            .Select(a => $"{a.Action.DeclaringType!.Name}.{a.Action.Name}")
+            .OrderBy(x => x, StringComparer.Ordinal)
             .ToList();
 
         // spec 05: the reset doors join the pre-auth club (reset_request/reset_confirm);
         // spec 05 (P3): the ingest door joins too — a NEW anonymous lane, the
         // device-token door (plan/05 §4). It is self-walling (401 by its own
         // VerifyTokenAsync lane, proven in HttpIngestWallTests), so the club
-        // grows by exactly this member.
-        Assert.Equal(["Login", "Logout", "Post", "Refresh", "Register", "ResetConfirm", "ResetRequest"], named);
+        // grows by exactly this member. spec 09b: ONE auth door serves both realms,
+        // so the club shrank back to its pre-09b membership.
+        Assert.Equal(
+        [
+            "AuthController.Login",
+            "AuthController.Logout",
+            "AuthController.Refresh",
+            "AuthController.ResetConfirm",
+            "AuthController.ResetRequest",
+            "IdentityController.Register",
+            "IngestController.Post",
+        ], named);
     }
 
     // ---- fact 3: policy never admits what the matrix denies (drift detector) ---
@@ -126,8 +141,13 @@ public sealed class RouteWallTests
         PolicyBook.Register(options);
 
         Assert.Equal(
-            ["internal", "platform_admin", Policies.TenantAdmin, Policies.Viewer],
+            ["internal", "platform_admin", Policies.Self, Policies.TenantAdmin, Policies.Viewer],
             PolicyBook.Admits.Keys.OrderBy(k => k).ToArray());
+
+        // The self ladder is empty ON PURPOSE, and it is still registered: an empty
+        // ladder that was skipped would make every [Self] door a runtime 500.
+        Assert.Empty(PolicyBook.Admits[Policies.Self]);
+        Assert.NotNull(options.GetPolicy(Policies.Self));
 
         Assert.NotNull(options.FallbackPolicy);
         Assert.Contains(options.FallbackPolicy!.Requirements,
