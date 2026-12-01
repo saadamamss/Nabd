@@ -230,7 +230,10 @@
     "assets": "Assets",
     "alerts": "Alerts",
     "settings": "Settings",
-    "platform": "Platform"
+    "platform": "Platform",
+    "platformUsers": "Platform users",
+    "platformAdmins": "Platform admins",
+    "platformSettings": "Platform settings"
   },
   "dashboard": {
     "title": "Live status",
@@ -422,6 +425,7 @@
     "emailTaken": "That email is already used in this workspace.",
     "slugTaken": "That workspace address is already taken.",
     "lastAdmin": "This is the last workspace admin. Promote someone else first.",
+    "platformExists": "A staff account already exists — the one-time setup is closed.",
     "selfDelete": "You cannot remove your own account.",
     "invalidLocale": "That language is not supported.",
     "roleUnknown": "That role is not assignable here.",

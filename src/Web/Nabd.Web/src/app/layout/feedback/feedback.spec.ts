@@ -213,7 +213,14 @@ describe('Feedback placement', () => {
       .filter((route) => route.component !== Shell && route.path !== '**')
       .map((route) => route.path);
 
-    expect(outside).toEqual(['login', 'forgot-password', 'reset-password/:token']);
+    // The pin grows with every anonymous door; spec 09b S7a adds the staff login,
+    // which must stay outside the shell (a staff session has no tenant for it).
+    expect(outside).toEqual([
+      'login',
+      'forgot-password',
+      'reset-password/:token',
+      'platform/login',
+    ]);
   });
 
   it('the shell renders the floating control', async () => {

@@ -95,6 +95,33 @@ describe('Shell', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('admin@nabd.test');
   });
 
+  it('T7.4 a staff session loads no tenant and shows exactly the four staff nav items', async () => {
+    auth.apply({
+      user: {
+        userId: 'u2',
+        tenantId: null,
+        email: 'owner@nabd.test',
+        role: 'platform_admin',
+        locale: 'en',
+        displayName: 'Owner',
+      },
+      accessToken: 'access-2',
+    });
+
+    const fixture = TestBed.createComponent(Shell);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const links = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.nav-link'),
+    ).map((link) => link.textContent?.trim());
+
+    // No tenant in the snapshot means no tenant request at all — afterEach's
+    // verify() is the second proof: an unflushed request would fail it.
+    expect(links).toEqual(['Platform', 'Platform users', 'Platform admins', 'Platform settings']);
+  });
+
   it('shows Platform only to platform_admin', async () => {
     auth.apply(session('admin'));
 

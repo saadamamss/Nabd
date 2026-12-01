@@ -22,7 +22,18 @@ const AR_SESSION = {
   accessToken: 'access-1',
 };
 
-function configure(returnUrl: string | null = null): void {
+const PLATFORM_SESSION = {
+  user: {
+    userId: 'u2',
+    tenantId: null,
+    email: 'owner@nabd.test',
+    role: 'platform_admin',
+    locale: 'en',
+  },
+  accessToken: 'access-2',
+};
+
+function configure(returnUrl: string | null = null, realm?: 'platform'): void {
   TestBed.configureTestingModule({
     imports: [LoginPage],
     providers: [
@@ -33,7 +44,10 @@ function configure(returnUrl: string | null = null): void {
       {
         provide: ActivatedRoute,
         useValue: {
-          snapshot: { queryParamMap: convertToParamMap(returnUrl ? { returnUrl } : {}) },
+          snapshot: {
+            queryParamMap: convertToParamMap(returnUrl ? { returnUrl } : {}),
+            data: realm ? { realm } : {},
+          },
         },
       },
     ],
@@ -125,6 +139,25 @@ describe('LoginPage', () => {
     expect(page.errorKey()).toBe('auth.tenantDisabled');
 
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('T7.1 the platform realm posts to the staff door and lands on /platform', async () => {
+    configure(null, 'platform');
+    http = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(LoginPage);
+    await fixture.whenStable();
+    fixture.componentInstance.form.setValue({ email: 'owner@nabd.test', password: 'secret-1' });
+    fixture.componentInstance.submit();
+
+    // The route's flag chooses the door: one form, two realms. The tenant door
+    // must not be called at all — afterEach's verify() proves nothing is left.
+    http.expectNone('/api/v1/auth/login');
+    http.expectOne('/api/v1/platform/auth/login').flush(PLATFORM_SESSION);
+
+    expect(navigate).toHaveBeenCalledWith('/platform');
   });
 
   it('offers the way out: a link to the forgot-password door', async () => {

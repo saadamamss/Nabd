@@ -45,7 +45,11 @@ export class LoginPage {
     this.errorKey.set(null);
 
     const { email, password } = this.form.getRawValue();
-    this.auth.login(email, password).subscribe({
+    const call = this.isPlatform
+      ? this.auth.platformLogin(email, password)
+      : this.auth.login(email, password);
+
+    call.subscribe({
       next: (response) => {
         // A language chosen on this page follows the user in; otherwise the
         // account's stored locale boots the shell before any page data loads.
@@ -71,10 +75,15 @@ export class LoginPage {
     return 'errors.unexpected';
   }
 
+  /** One component, two doors: the route's `data.realm`, never the address typed in. */
+  private get isPlatform(): boolean {
+    return this.route.snapshot.data['realm'] === 'platform';
+  }
+
   /** Only same-app absolute paths are honoured — never `//host` or a full URL. */
   private returnUrl(): string {
     const value = this.route.snapshot.queryParamMap.get('returnUrl');
     if (value && value.startsWith('/') && !value.startsWith('//')) return value;
-    return '/overview';
+    return this.isPlatform ? '/platform' : '/overview';
   }
 }

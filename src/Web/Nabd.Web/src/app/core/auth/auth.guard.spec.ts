@@ -15,6 +15,17 @@ const SESSION = {
   refreshToken: 'refresh-1',
 };
 
+const STAFF_SESSION = {
+  user: {
+    userId: 'u2',
+    tenantId: null,
+    email: 'owner@nabd.test',
+    role: 'platform_admin',
+    locale: 'en',
+  },
+  accessToken: 'access-2',
+};
+
 describe('authGuard', () => {
   let auth: AuthService;
   let router: Router;
@@ -43,5 +54,16 @@ describe('authGuard', () => {
     );
 
     expect(result).toBe(true);
+  });
+
+  it('T7.2 a staff session is sent to the console, never into a tenant shell', () => {
+    auth.apply(STAFF_SESSION);
+
+    const result = TestBed.runInInjectionContext(() =>
+      authGuard({} as ActivatedRouteSnapshot, { url: '/overview' } as RouterStateSnapshot),
+    );
+
+    expect(result instanceof UrlTree).toBe(true);
+    expect(router.serializeUrl(result as UrlTree)).toBe('/platform');
   });
 });

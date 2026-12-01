@@ -23,6 +23,8 @@ export const routes: Routes = [
   { path: 'forgot-password', component: ForgotPasswordPage },
   // The mailed link's landing page; the token is a path segment (A1).
   { path: 'reset-password/:token', component: ResetPasswordPage },
+  // P5 spec 09b S7a: the staff door — one form, a realm flag, its own cookie.
+  { path: 'platform/login', component: LoginPage, data: { realm: 'platform' } },
   {
     path: '',
     component: Shell,

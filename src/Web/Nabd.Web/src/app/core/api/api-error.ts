@@ -18,6 +18,8 @@ const CODE_KEYS: Readonly<Record<string, string>> = {
   'identity:email_taken': 'errors.emailTaken',
   'identity:slug_taken': 'errors.slugTaken',
   'identity:last_admin': 'errors.lastAdmin',
+  // spec 09b: the one-time bootstrap door closes once any staff row exists
+  'identity:platform_exists': 'errors.platformExists',
   'identity:self_delete': 'errors.selfDelete',
   'identity:invalid_locale': 'errors.invalidLocale',
   'identity:role_unknown': 'errors.roleUnknown',

@@ -14,11 +14,46 @@ const CREDENTIALS = { withCredentials: true } as const;
  */
 const SIGNED_OUT_KEY = 'nabd.signed-out';
 
+/**
+ * The realm, persisted beside the signed-out flag — a marker, never a credential.
+ * The refresh door is realm-specific (two cookie names), and after a reload the
+ * app cannot know its realm until that door answers, so the realm must survive
+ * in storage. `tenant` is stored as the ABSENCE of the key: a missing marker is
+ * the pre-existing behaviour, and a tenant session writes nothing.
+ */
+const REALM_KEY = 'nabd.realm';
+type Realm = 'tenant' | 'platform';
+
 function signedOut(): boolean {
   try {
     return sessionStorage.getItem(SIGNED_OUT_KEY) === '1';
   } catch {
     return false;
+  }
+}
+
+function readRealm(): Realm {
+  try {
+    return sessionStorage.getItem(REALM_KEY) === 'platform' ? 'platform' : 'tenant';
+  } catch {
+    return 'tenant'; // blocked storage: the pre-existing realm is the safe default
+  }
+}
+
+function writeRealm(realm: Realm): void {
+  try {
+    if (realm === 'platform') sessionStorage.setItem(REALM_KEY, 'platform');
+    else sessionStorage.removeItem(REALM_KEY);
+  } catch {
+    // Blocked storage: a reload falls back to the tenant door, which is a 401.
+  }
+}
+
+function clearRealm(): void {
+  try {
+    sessionStorage.removeItem(REALM_KEY);
+  } catch {
+    // nothing to remove from a blocked store
   }
 }
 
@@ -44,6 +79,21 @@ export class AuthService {
     return this.http
       .post<LoginResponse>(
         `${this.base}/api/v1/auth/login`,
+        { email, password },
+        CREDENTIALS,
+      )
+      .pipe(tap((response) => this.apply(response)));
+  }
+
+  /**
+   * The staff door (spec 09b): one hard-coded realm, its own refresh cookie.
+   * Same body and the same `apply` — the server, not the client, decides whether
+   * the address belongs to the staff realm; a miss is the generic denial.
+   */
+  platformLogin(email: string, password: string): Observable<LoginResponse> {
+    return this.http
+      .post<LoginResponse>(
+        `${this.base}/api/v1/platform/auth/login`,
         { email, password },
         CREDENTIALS,
       )
@@ -96,6 +146,7 @@ export class AuthService {
   /** Stores a successful login/refresh pair; the cookie rotates server-side. */
   apply(response: LoginResponse): void {
     this.session.set(response);
+    writeRealm(response.user.tenantId === null ? 'platform' : 'tenant');
   }
 
   /** The server's locale is the truth; keep the local snapshot in step. */
@@ -113,7 +164,7 @@ export class AuthService {
     if (this.refreshInFlight$) return this.refreshInFlight$;
 
     this.refreshInFlight$ = this.http
-      .post<LoginResponse>(`${this.base}/api/v1/auth/refresh`, null, CREDENTIALS)
+      .post<LoginResponse>(this.door('/refresh'), null, CREDENTIALS)
       .pipe(
         tap((response) => this.apply(response)),
         map(() => undefined as void),
@@ -154,13 +205,22 @@ export class AuthService {
    * session; a failing or unreachable `/logout` must never trap the user.
    */
   logout(): Observable<void> {
-    this.clearLocal();
+    // The door is chosen BEFORE anything is cleared, and the realm marker is kept
+    // until the server confirms: a failed logout leaves `nabd.signed-out` set so
+    // boot finishes the kill, and that retry must knock on the SAME realm's door
+    // or the cookie survives. The marker is not a credential — the session is
+    // already gone from memory here.
+    const door = this.door('/logout');
+    this.session.set(null);
     this.setSignedOut(true);
 
     return this.http
-      .post<void>(`${this.base}/api/v1/auth/logout`, null, CREDENTIALS)
+      .post<void>(door, null, CREDENTIALS)
       .pipe(
-        tap(() => this.setSignedOut(false)),
+        tap(() => {
+          this.setSignedOut(false);
+          clearRealm();
+        }),
         catchError(() => of(void 0)),
       );
   }
@@ -174,7 +234,15 @@ export class AuthService {
     }
   }
 
+  /** The realm's auth door — the refresh and logout cookies are realm-specific. */
+  private door(path: '/refresh' | '/logout'): string {
+    const realm = readRealm();
+    const base = realm === 'platform' ? '/api/v1/platform/auth' : '/api/v1/auth';
+    return `${this.base}${base}${path}`;
+  }
+
   clearLocal(): void {
     this.session.set(null);
+    clearRealm();
   }
 }

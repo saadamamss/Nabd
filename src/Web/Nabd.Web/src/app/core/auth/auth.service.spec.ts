@@ -14,6 +14,17 @@ const SESSION = {
   accessToken: 'access-1',
 };
 
+const PLATFORM_SESSION = {
+  user: {
+    userId: 'u2',
+    tenantId: null,
+    email: 'owner@nabd.test',
+    role: 'platform_admin',
+    locale: 'en',
+  },
+  accessToken: 'access-2',
+};
+
 describe('AuthService', () => {
   let auth: AuthService;
   let http: HttpTestingController;
@@ -55,6 +66,65 @@ describe('AuthService', () => {
 
     expect(auth.accessToken()).toBe('access-2');
     expect(sessionStorage.getItem('nabd.refresh')).toBeNull();
+  });
+
+  it('T7.5 refresh uses the platform door when the realm marker says platform', () => {
+    sessionStorage.setItem('nabd.realm', 'platform');
+
+    auth.refresh().subscribe();
+
+    const request = http.expectOne('/api/v1/platform/auth/refresh');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.withCredentials).toBe(true);
+
+    request.flush(PLATFORM_SESSION);
+
+    expect(auth.user()?.tenantId).toBeNull();
+    // The realm survives the refresh: a reload still knows its door.
+    expect(sessionStorage.getItem('nabd.realm')).toBe('platform');
+  });
+
+  it('T7.5 a missing marker is the tenant realm — the pre-existing behaviour', () => {
+    auth.refresh().subscribe();
+
+    http.expectOne('/api/v1/auth/refresh').flush(SESSION);
+
+    expect(auth.user()?.tenantId).toBe('t1');
+    // A tenant session writes no marker: absence IS the tenant realm.
+    expect(sessionStorage.getItem('nabd.realm')).toBeNull();
+  });
+
+  it('the platform marker also picks the logout door, and dies with the session', () => {
+    auth.apply(PLATFORM_SESSION);
+
+    auth.logout().subscribe();
+
+    const request = http.expectOne('/api/v1/platform/auth/logout');
+    expect(request.request.withCredentials).toBe(true);
+    request.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(sessionStorage.getItem('nabd.realm')).toBeNull();
+  });
+
+  it('a failed platform logout keeps the realm, so boot finishes the kill on the same door', async () => {
+    auth.apply(PLATFORM_SESSION);
+
+    auth.logout().subscribe();
+    http
+      .expectOne('/api/v1/platform/auth/logout')
+      .error(new ProgressEvent('network-error'), { status: 0, statusText: 'Unknown Error' });
+
+    // The staff cookie is still alive on the server: the marker must survive, or
+    // the reload's retry would post to the tenant door and never kill it.
+    expect(sessionStorage.getItem('nabd.realm')).toBe('platform');
+
+    const restored = auth.restore();
+    http
+      .expectOne('/api/v1/platform/auth/logout')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await restored;
+
+    expect(sessionStorage.getItem('nabd.realm')).toBeNull();
   });
 
   it('logout clears local state before the server answers and sends no token', () => {
