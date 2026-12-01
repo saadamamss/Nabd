@@ -33,7 +33,7 @@ const PLATFORM_SESSION = {
   accessToken: 'access-2',
 };
 
-function configure(returnUrl: string | null = null, realm?: 'platform'): void {
+function configure(returnUrl: string | null = null): void {
   TestBed.configureTestingModule({
     imports: [LoginPage],
     providers: [
@@ -46,7 +46,6 @@ function configure(returnUrl: string | null = null, realm?: 'platform'): void {
         useValue: {
           snapshot: {
             queryParamMap: convertToParamMap(returnUrl ? { returnUrl } : {}),
-            data: realm ? { realm } : {},
           },
         },
       },
@@ -141,8 +140,8 @@ describe('LoginPage', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('T7.1 the platform realm posts to the staff door and lands on /platform', async () => {
-    configure(null, 'platform');
+  it('T7.1 the single door decides the realm: a staff session lands on /platform', async () => {
+    configure();
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
@@ -152,10 +151,9 @@ describe('LoginPage', () => {
     fixture.componentInstance.form.setValue({ email: 'owner@nabd.test', password: 'secret-1' });
     fixture.componentInstance.submit();
 
-    // The route's flag chooses the door: one form, two realms. The tenant door
-    // must not be called at all — afterEach's verify() proves nothing is left.
-    http.expectNone('/api/v1/auth/login');
-    http.expectOne('/api/v1/platform/auth/login').flush(PLATFORM_SESSION);
+    // One door for both realms: the server decides from the address, and the
+    // snapshot it returns (no tenant) is what picks the landing page.
+    http.expectOne('/api/v1/auth/login').flush(PLATFORM_SESSION);
 
     expect(navigate).toHaveBeenCalledWith('/platform');
   });

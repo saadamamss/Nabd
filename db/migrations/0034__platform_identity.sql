@@ -3,9 +3,9 @@
 --
 -- Four facts land here, so every later slice writes code against a wall that already bites:
 --   (a) tenant_id is nullable (a staff row is legal at all);
---   (b) email is unique PER REALM, not globally (one human may hold both accounts);
+--   (b) email is unique GLOBALLY — one address, one account, in either realm;
 --   (c) one account holds exactly ONE role, database-enforced (the first-match bug cannot move house);
---   (d) the pre-auth lookup is realm-keyed, and a user can always read its own row.
+--   (d) the pre-auth lookup takes the email alone, and a user can always read its own row.
 --
 -- The CHECK that forbids role_code='platform_admin' is deliberately NOT here. Three tests still
 -- mint a tenant platform_admin by UPDATE (FeedbackDoorTests:176, FeedbackReadDoorTests:97,
@@ -23,12 +23,13 @@ ALTER TABLE identity.users ALTER COLUMN tenant_id DROP NOT NULL;
 COMMENT ON COLUMN identity.users.tenant_id IS
   'NULL = platform staff (no tenant). Set = customer of that tenant. One account, one realm (spec 09b).';
 
--- (b) email is unique PER REALM, not globally: one human may hold both accounts.
+-- (b) email is unique GLOBALLY: one address, one account. A platform admin does not get a
+--     duplicate customer row under their official address; if they need a customer account
+--     they use a personal address like any other human.
 ALTER TABLE identity.users DROP CONSTRAINT IF EXISTS users_email_key;
-CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email_tenant
-    ON identity.users (email) WHERE tenant_id IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email_platform
-    ON identity.users (email) WHERE tenant_id IS NULL;
+DROP INDEX IF EXISTS identity.uq_users_email_tenant;
+DROP INDEX IF EXISTS identity.uq_users_email_platform;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email ON identity.users (email);
 
 -- (c) the workaround rows go (see the outage note above).
 DELETE FROM identity.user_roles WHERE role_code = 'platform_admin';
@@ -53,9 +54,10 @@ CREATE POLICY tenant_isolation_users ON identity.users
 --      They move to 0035 (S2b) with the code that starts setting app.current_user. Rewriting
 --      them in S1 would leave tenant login/refresh/reset red between S1 and S2b.
 
--- (e) the pre-auth door learns the realm. Still one row, still one fixed surface.
---     The one-arg overload stays until 0035 drops it with its last caller (S2b).
-CREATE OR REPLACE FUNCTION identity.find_login_user(p_email text, p_realm text)
+-- (e) the pre-auth door takes the email alone. One row, one fixed surface: because email is
+--     globally unique the row itself names its realm (`tenant_id` NULL = staff), so the
+--     caller never supplies one and cannot probe for the other realm's accounts.
+CREATE OR REPLACE FUNCTION identity.find_login_user(p_email text)
 RETURNS TABLE (user_id uuid, tenant_id uuid, password_hash text, locale text)
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = identity, pg_temp
@@ -63,14 +65,13 @@ AS $$
     SELECT u.id, u.tenant_id, u.password_hash::text, u.locale
     FROM identity.users u
     WHERE u.email = p_email
-      AND (u.tenant_id IS NULL) = (p_realm = 'platform')
     LIMIT 1;
 $$;
 
-COMMENT ON FUNCTION identity.find_login_user(text, text) IS
-  'P1 spec 03 + P5 spec 09b audited exception: the sole pre-auth path into identity.users, now realm-keyed. p_realm is ''tenant'' or ''platform'', hard-coded by the controller; any other value means the tenant realm. Login/reset only. Never widen.';
+COMMENT ON FUNCTION identity.find_login_user(text) IS
+  'P1 spec 03 + P5 spec 09b audited exception: the sole pre-auth path into identity.users. Email is globally unique, so the returned row names its own realm (tenant_id NULL = platform staff). Login/reset only. Never widen.';
 
-REVOKE ALL ON FUNCTION identity.find_login_user(text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION identity.find_login_user(text, text) TO nabd_app;
+REVOKE ALL ON FUNCTION identity.find_login_user(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION identity.find_login_user(text) TO nabd_app;
 
 COMMIT;

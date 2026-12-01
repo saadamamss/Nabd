@@ -88,7 +88,8 @@ public sealed class RouteWallTests
         // spec 05 (P3): the ingest door joins too — a NEW anonymous lane, the
         // device-token door (plan/05 §4). It is self-walling (401 by its own
         // VerifyTokenAsync lane, proven in HttpIngestWallTests), so the club
-        // grows by exactly this member. spec 09b S2b: the four platform twins.
+        // grows by exactly this member. spec 09b: ONE auth door serves both realms,
+        // so the club shrank back to its pre-09b membership.
         Assert.Equal(
         [
             "AuthController.Login",
@@ -98,10 +99,6 @@ public sealed class RouteWallTests
             "AuthController.ResetRequest",
             "IdentityController.Register",
             "IngestController.Post",
-            "PlatformAuthController.Login",
-            "PlatformAuthController.Logout",
-            "PlatformAuthController.Refresh",
-            "PlatformAuthController.ResetRequest",
         ], named);
     }
 

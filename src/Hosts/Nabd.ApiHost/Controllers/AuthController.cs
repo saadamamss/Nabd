@@ -18,6 +18,8 @@ public sealed record JsonResetConfirm(string token, string NewPassword);
 /// <summary>
 /// The pre-auth doors (P1 spec 03): login / refresh / logout. No caller context,
 /// no dev-caller lane, no role attributes — proof here is credentials only.
+/// One door for both realms (spec 09b): a staff account logs in here too, and the one
+/// refresh cookie serves either realm, because one browser holds one session at a time.
 /// Both RFC walls live: row 7 anti-enumeration (one body for every denial) and
 /// row 5 brute-force backoff (429 + the delay band the service composed).
 /// </summary>
@@ -34,8 +36,9 @@ public sealed class AuthController(IUserAuthentication auth, IWebHostEnvironment
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] JsonLogin body, CancellationToken ct)
     {
-        // realm is the ROUTE's, never the body's: this door is the customer realm (spec 09b).
-        var result = await auth.LoginAsync(new LoginRequest(body.Email, body.Password, Request.HttpContext.Connection.RemoteIpAddress?.ToString(), "tenant"), ct);
+        // One door for both realms (spec 09b): the address resolves to one row, and that row's
+        // tenant_id decides the token shape. The client names no realm.
+        var result = await auth.LoginAsync(new LoginRequest(body.Email, body.Password, Request.HttpContext.Connection.RemoteIpAddress?.ToString()), ct);
         return result.IsSuccess ? Issue(result.Value) : Translate(result.Error!);
     }
 

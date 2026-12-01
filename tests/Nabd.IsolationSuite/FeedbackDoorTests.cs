@@ -173,7 +173,7 @@ public sealed class FeedbackDoorTests : IClassFixture<PostgresFixture>, IDisposa
         // and writes nothing — the crossing does not exist at this door.
         var staffEmail = $"{Uid()}-staff@fb-door.test";
         await _pg.CreatePlatformAdminAsync(staffEmail, "StaffHorse1!");
-        var staffLogin = await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/login",
+        var staffLogin = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
             new { email = staffEmail, password = "StaffHorse1!" });
         Assert.Equal(HttpStatusCode.OK, staffLogin.StatusCode);
         var staff = JsonDocument.Parse(await staffLogin.Content.ReadAsStringAsync())

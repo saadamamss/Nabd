@@ -22,12 +22,9 @@ public sealed class UserAuthentication : IUserAuthentication
 
     public async Task<Result<LoginResult>> LoginAsync(LoginRequest request, CancellationToken ct = default)
     {
-        // The realm is the ROUTE's, never the body's (spec 09b): the customer controller
-        // hard-codes "tenant", the platform controller "platform". Anything else is the same
-        // generic denial, so neither door can be used to probe the other realm's accounts.
-        var realm = request.Realm;
-        if (realm is not ("tenant" or "platform")) return Refuse(request);
-
+        // One door, one address (spec 09b): email is globally unique, so the row the lookup
+        // returns names its own realm (`tenant_id` NULL = staff). Nothing in the request can
+        // select a realm, which is what makes probing the other one impossible.
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password)) return Refuse(request);
 
         LoginRow? user = null;
@@ -35,10 +32,9 @@ public sealed class UserAuthentication : IUserAuthentication
         await using (var conn = await _db.OpenPreAuthConnectionAsync(ct))
         {
             await using var cmd = new NpgsqlCommand(
-                "SELECT user_id, tenant_id, password_hash FROM identity.find_login_user(@email, @realm)", conn);
+                "SELECT user_id, tenant_id, password_hash FROM identity.find_login_user(@email)", conn);
 
             cmd.Parameters.AddWithValue("email", request.Email);
-            cmd.Parameters.AddWithValue("realm", realm);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
 
             if (await reader.ReadAsync(ct))
@@ -51,12 +47,6 @@ public sealed class UserAuthentication : IUserAuthentication
         }
 
         if (user is null) return Refuse(request);
-
-        // Fail shut in BOTH directions: the customer door only mints a tenant session, the
-        // platform door only a tenant-less one. The SQL's realm filter already excluded the
-        // other row; this is the second wall, not a re-check of it.
-        if (realm == "tenant" && user.Value.TenantId is null) return Refuse(request);
-        if (realm == "platform" && user.Value.TenantId is not null) return Refuse(request);
 
         // A staff row may exist before its invitation is accepted (S5/S6): no hash yet, so no
         // login. It is the same denial as a wrong password, never an "activate me" oracle.
@@ -307,11 +297,10 @@ public sealed class UserAuthentication : IUserAuthentication
         await using (var conn = await _db.OpenPreAuthConnectionAsync(ct))
         {
 
-            // Realm-keyed like login (S2b): a staff row has no tenant and must still be
+            // One address, one row, either realm: a staff row has no tenant and must still be
             // resettable — that is how an invitation sets its first password.
-            await using var cmd = new NpgsqlCommand("SELECT user_id, locale FROM identity.find_login_user(@email, @realm)", conn);
+            await using var cmd = new NpgsqlCommand("SELECT user_id, locale FROM identity.find_login_user(@email)", conn);
             cmd.Parameters.AddWithValue("email", email);
-            cmd.Parameters.AddWithValue("realm", request.Realm == "platform" ? "platform" : "tenant");
 
             await using var reader = await cmd.ExecuteReaderAsync(ct);
 
@@ -323,7 +312,7 @@ public sealed class UserAuthentication : IUserAuthentication
         }
 
         // No tenant guard: the user scope reaches a staff row (tenant-less) and a customer
-        // row alike. The realm filter above keeps the platform door off a customer account.
+        // row alike. One address reaches exactly one of them.
         if (userId is not null && locale is not null)
         {           
             var presented = PasswordResetTokenMint.New();

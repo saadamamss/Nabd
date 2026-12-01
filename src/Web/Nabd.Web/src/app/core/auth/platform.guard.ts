@@ -5,15 +5,18 @@ import { AuthService } from './auth.service';
 
 /**
  * The staff area is for a tenant-less `platform_admin` only (spec 09).
- * A customer is sent home; an anonymous visitor needs the staff door — which is
- * a different form and a different realm, so it cannot be `/login`.
+ * A customer is sent home; an anonymous visitor goes to the ONE sign-in door —
+ * the same form a customer uses, because the server, not the URL, decides the
+ * realm from the address (spec 09b).
  */
-export const platformGuard: CanActivateFn = () => {
+export const platformGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthService);
   const router = inject(Router);
   const user = auth.user();
 
   if (user !== null && user.role === PLATFORM_ADMIN && user.tenantId === null) return true;
 
-  return router.createUrlTree([auth.isAuthenticated() ? '/overview' : '/platform/login']);
+  return auth.isAuthenticated()
+    ? router.createUrlTree(['/overview'])
+    : router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
 };

@@ -244,27 +244,28 @@ public sealed class PlatformAdminsTests(PostgresFixture pg) : IClassFixture<Post
     // ---- T5.7: the platform reset mail cannot reach a customer of the same address ----
 
     [Fact]
-    public async Task the_platform_reset_lane_never_touches_the_customer_with_the_same_email()
+    public async Task a_staff_address_cannot_also_be_a_customer_address()
     {
         var email = $"same-{Uid()}@wall.test";
         var staffId = await pg.CreatePlatformAdminAsync(email, password: null);
 
-        // Legal by construction: email is unique PER REALM (0034's partial indexes), so one
-        // human may hold both accounts. The reset lane must still pick exactly one row.
+        // One address, one account (0034's global unique index): a registration for the same
+        // address is refused, so the shared reset lane has exactly one row it could ever touch.
         var registration = new TenantRegistration(pg.Db);
         var customer = await registration.RegisterTenantAsync(new RegisterTenantRequest(
             Name: "Same Address", Slug: $"same-{Uid()}", AdminEmail: email,
             AdminDisplayName: "Same Address", AdminPassword: "CorrectHorse1!", AdminLocale: "en"));
-        Assert.True(customer.IsSuccess, customer.Error);
+        Assert.False(customer.IsSuccess);
+        Assert.Equal(IdentityErrors.EmailTaken, customer.Error);
+
+        Assert.Equal(1L, await OwnerCountAsync(
+            "SELECT count(*) FROM identity.users WHERE id = @u", ("u", staffId)));
 
         var auth = new UserAuthentication(pg.Db, new LoginThrottle(), new CapturingSender());
-        var sent = await auth.RequestPasswordResetAsync(new ResetPasswordRequest(email, Realm: "platform"));
+        var sent = await auth.RequestPasswordResetAsync(new ResetPasswordRequest(email));
         Assert.True(sent.IsSuccess, sent.Error);
 
         Assert.Equal(1L, await OwnerCountAsync(
             "SELECT count(*) FROM identity.password_reset_tokens WHERE user_id = @u", ("u", staffId)));
-        Assert.Equal(0L, await OwnerCountAsync(
-            "SELECT count(*) FROM identity.password_reset_tokens WHERE user_id = @u",
-            ("u", customer.Value.AdminUser.UserId)));
     }
 }

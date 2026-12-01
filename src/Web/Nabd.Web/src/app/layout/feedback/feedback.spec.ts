@@ -213,14 +213,10 @@ describe('Feedback placement', () => {
       .filter((route) => route.component !== Shell && route.path !== '**')
       .map((route) => route.path);
 
-    // The pin grows with every anonymous door; spec 09b S7a adds the staff login,
-    // which must stay outside the shell (a staff session has no tenant for it).
-    expect(outside).toEqual([
-      'login',
-      'forgot-password',
-      'reset-password/:token',
-      'platform/login',
-    ]);
+    // Every anonymous door must stay outside the shell (a staff session has no tenant
+    // for it). spec 09b collapsed the staff login into the one `/login`, so the pin is
+    // back to its pre-09b membership.
+    expect(outside).toEqual(['login', 'forgot-password', 'reset-password/:token']);
   });
 
   it('the shell renders the floating control', async () => {

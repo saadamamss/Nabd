@@ -1,8 +1,6 @@
 -- 0035__user_scoped_session.sql — P5 spec 09b S2b (plan/04 §10, plan/07 §3 rows 2–4)
--- (a) The realm-keyed lookup from 0034 is the only login lookup now: the one-argument
---     overload has no callers left after this commit, and leaving it would keep an
---     ambiguous door open on an email that can exist in both realms (0034's per-realm
---     uniqueness). Dropped, not deprecated — one door, one signature.
+-- (a) The one-argument lookup from 0034 is the only login lookup — one door, one
+--     signature. There is no realm parameter to get wrong.
 -- (b) The session lane is USER-scoped, not tenant-scoped: a staff session has no tenant
 --     to scope by, and a customer's own tokens must be reachable without naming one.
 --     Strictly NARROWER than the wall it replaces (one user, not a whole tenant): the
@@ -15,8 +13,6 @@
 -- would cast ''::uuid and die with 22P02. Every tenant policy in the house already
 -- guards this; the two rewritten policies do the same.
 BEGIN;
-
-DROP FUNCTION IF EXISTS identity.find_login_user(text);
 
 DROP POLICY IF EXISTS tenant_isolation_refresh_tokens ON identity.refresh_tokens;
 CREATE POLICY user_isolation_refresh_tokens ON identity.refresh_tokens

@@ -30,7 +30,7 @@ public sealed class BootstrapLoginTests(PostgresFixture pg) : IClassFixture<Post
 
         var auth = NewAuth();
 
-        var login = await auth.LoginAsync(new LoginRequest(email, "Bootstrap1!", Realm: "platform"));
+        var login = await auth.LoginAsync(new LoginRequest(email, "Bootstrap1!"));
         Assert.True(login.IsSuccess, login.Error);
         Assert.Equal(email, login.Value.User.Email);
 
@@ -38,11 +38,11 @@ public sealed class BootstrapLoginTests(PostgresFixture pg) : IClassFixture<Post
             login.Value.User.UserId, new ChangePasswordRequest("Bootstrap1!", "Changed1!"));
         Assert.True(change.IsSuccess, change.Error);
 
-        var relogin = await auth.LoginAsync(new LoginRequest(email, "Changed1!", Realm: "platform"));
+        var relogin = await auth.LoginAsync(new LoginRequest(email, "Changed1!"));
         Assert.True(relogin.IsSuccess, relogin.Error);
 
         // and the old secret is dead — a changed password that still opens the door is not a change
-        var stale = await auth.LoginAsync(new LoginRequest(email, "Bootstrap1!", Realm: "platform"));
+        var stale = await auth.LoginAsync(new LoginRequest(email, "Bootstrap1!"));
         Assert.False(stale.IsSuccess);
     }
 }

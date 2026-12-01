@@ -45,16 +45,13 @@ export class LoginPage {
     this.errorKey.set(null);
 
     const { email, password } = this.form.getRawValue();
-    const call = this.isPlatform
-      ? this.auth.platformLogin(email, password)
-      : this.auth.login(email, password);
 
-    call.subscribe({
+    this.auth.login(email, password).subscribe({
       next: (response) => {
         // A language chosen on this page follows the user in; otherwise the
         // account's stored locale boots the shell before any page data loads.
         this.locale.adoptLoginLocale(response.user.locale);
-        void this.router.navigateByUrl(this.returnUrl());
+        void this.router.navigateByUrl(this.returnUrl(response.user.tenantId === null));
       },
       error: (error: unknown) => {
         this.submitting.set(false);
@@ -75,15 +72,14 @@ export class LoginPage {
     return 'errors.unexpected';
   }
 
-  /** One component, two doors: the route's `data.realm`, never the address typed in. */
-  private get isPlatform(): boolean {
-    return this.route.snapshot.data['realm'] === 'platform';
-  }
-
-  /** Only same-app absolute paths are honoured — never `//host` or a full URL. */
-  private returnUrl(): string {
+  /**
+   * Where a successful sign-in lands. The server decided the realm, so the
+   * snapshot does too: a staff session (no tenant) opens the console. Only
+   * same-app absolute paths are honoured — never `//host` or a full URL.
+   */
+  private returnUrl(isStaff: boolean): string {
     const value = this.route.snapshot.queryParamMap.get('returnUrl');
     if (value && value.startsWith('/') && !value.startsWith('//')) return value;
-    return this.isPlatform ? '/platform' : '/overview';
+    return isStaff ? '/platform' : '/overview';
   }
 }

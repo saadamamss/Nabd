@@ -11,7 +11,7 @@ using Nabd.Identity;
 using Nabd.Identity.Contracts;
 using Xunit;
 
-// P5 spec 09b S2b — the staff session lane (T2.2, T2.4–T2.6, T2.9–T2.12).
+// P5 spec 09b — the staff session lane, on the ONE auth door (T2.2, T2.4–T2.6, T2.9–T2.12).
 //
 // Two layers, each proven where it lives: the DOOR facts (T2.2, T2.4, T2.10, T2.11) boot the
 // real host and speak HTTP; the SERVICE facts (T2.5, T2.6, T2.9, T2.12) drive the same
@@ -120,16 +120,16 @@ public sealed class PlatformSessionTests : IClassFixture<PostgresFixture>, IDisp
         }
     }
 
-    // ---- T2.2: the platform login mints a staff session -----------------------
+    // ---- T2.2: the single door mints a staff session for a staff row ----------
 
     [Fact]
-    public async Task a_platform_login_mints_scope_platform_with_no_tid_and_a_platform_cookie()
+    public async Task a_staff_login_on_the_single_door_mints_scope_platform_with_no_tid()
     {
         var email = $"staff-{Uid()}@wall.test";
         const string password = "StaffHorse1!";
         await _pg.CreatePlatformAdminAsync(email, password);
 
-        var login = await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/login",
+        var login = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
             new { email, password });
 
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
@@ -146,39 +146,48 @@ public sealed class PlatformSessionTests : IClassFixture<PostgresFixture>, IDisp
         Assert.Equal("platform_admin", payload["roles"]);
         Assert.False(payload.ContainsKey("tid"));                 // no tenant claim at all
 
-        // One cookie, and it is the platform one: the customer session must stay untouched.
+        // One cookie, the one refresh door (spec 09b): a staff session rides the same cookie
+        // name as a customer session, because one browser holds one session at a time.
         var cookies = login.Headers.TryGetValues("Set-Cookie", out var values)
             ? string.Join("\n", values)
             : string.Empty;
-        Assert.Contains("nabd_platform_refresh=", cookies);
-        Assert.DoesNotContain("nabd_refresh=", cookies);
+        Assert.Contains("nabd_refresh=", cookies);
+        Assert.DoesNotContain("nabd_platform_refresh", cookies);
     }
 
-    // ---- T2.4: the platform door never answers a customer email with a session --
+    // ---- T2.4: one door serves both realms; the separate staff door is gone ----
 
     [Fact]
-    public async Task the_platform_door_answers_a_customer_email_with_the_generic_denial()
+    public async Task the_single_door_serves_both_realms_and_no_second_login_door_exists()
     {
         var tenant = await RegisterAsync();
+        var staffEmail = $"staff-{Uid()}@wall.test";
+        await _pg.CreatePlatformAdminAsync(staffEmail, "StaffHorse1!");
 
-        var login = await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/login",
+        var customer = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
             new { email = tenant.AdminUser.Email, password = "CorrectHorse1!" });
+        Assert.Equal(HttpStatusCode.OK, customer.StatusCode);
+        var customerRoot = JsonDocument.Parse(await BodyAsync(customer)).RootElement;
+        Assert.Equal("tenant", Payload(customerRoot.GetProperty("accessToken").GetString()!)["scope"]);
 
-        Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
-        var root = JsonDocument.Parse(await BodyAsync(login)).RootElement;
-        Assert.Equal(IdentityErrors.InvalidCredentials, root.GetProperty("code").GetString());
-        Assert.False(root.TryGetProperty("accessToken", out _));
+        var staff = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
+            new { email = staffEmail, password = "StaffHorse1!" });
+        Assert.Equal(HttpStatusCode.OK, staff.StatusCode);
+        var staffRoot = JsonDocument.Parse(await BodyAsync(staff)).RootElement;
+        Assert.Equal("platform", Payload(staffRoot.GetProperty("accessToken").GetString()!)["scope"]);
 
-        var cookies = login.Headers.TryGetValues("Set-Cookie", out var values)
-            ? string.Join("\n", values)
-            : string.Empty;
-        Assert.DoesNotContain("nabd_platform_refresh=", cookies);
+        // No realm can be requested, and the old staff door is not there to request one on:
+        // whatever the pipeline answers (a challenge, not a session), no token is minted.
+        var gone = await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/login",
+            new { email = staffEmail, password = "StaffHorse1!" });
+        Assert.NotEqual(HttpStatusCode.OK, gone.StatusCode);
+        Assert.DoesNotContain("accessToken", await BodyAsync(gone));
     }
 
     // ---- T2.5: an unactivated staff row, then the platform reset sets a password --
 
     [Fact]
-    public async Task an_unactivated_staff_row_is_refused_until_the_platform_reset_sets_a_password()
+    public async Task an_unactivated_staff_row_is_refused_until_the_shared_reset_sets_a_password()
     {
         var email = $"invited-{Uid()}@wall.test";
         var id = await _pg.CreatePlatformAdminAsync(email, password: null);
@@ -194,12 +203,12 @@ public sealed class PlatformSessionTests : IClassFixture<PostgresFixture>, IDisp
         var sender = new CapturingSender();
         var auth = NewAuth(sender);
 
-        var refused = await auth.LoginAsync(new LoginRequest(email, "Whatever99!", "10.0.0.9", "platform"));
+        var refused = await auth.LoginAsync(new LoginRequest(email, "Whatever99!", "10.0.0.9"));
         Assert.False(refused.IsSuccess);
         Assert.Equal(IdentityErrors.InvalidCredentials, refused.Error);
 
         var requested = await auth.RequestPasswordResetAsync(
-            new ResetPasswordRequest(email, "10.0.0.9", "platform"));
+            new ResetPasswordRequest(email, "10.0.0.9"));
         Assert.True(requested.IsSuccess, requested.Error);
         var token = TokenOf(Assert.Single(sender.Sent));
 
@@ -207,16 +216,16 @@ public sealed class PlatformSessionTests : IClassFixture<PostgresFixture>, IDisp
             new ResetConfirmRequest(token, "FreshStaff9!"));
         Assert.True(confirmed.IsSuccess, confirmed.Error);
 
-        var opens = await auth.LoginAsync(new LoginRequest(email, "FreshStaff9!", "10.0.0.9", "platform"));
+        var opens = await auth.LoginAsync(new LoginRequest(email, "FreshStaff9!", "10.0.0.9"));
         Assert.True(opens.IsSuccess, opens.Error ?? "the reset password must open the platform door");
         Assert.Null(opens.Value.User.TenantId);
         Assert.Equal("platform", Payload(opens.Value.AccessToken)["scope"]);
     }
 
-    // ---- T2.6: platform refresh rotates; a replay still kills every session ----
+    // ---- T2.6: the single refresh rotates; a replay still kills every session ----
 
     [Fact]
-    public async Task platform_refresh_rotates_a_platform_session_and_replay_revokes_them_all()
+    public async Task refresh_rotates_a_staff_session_and_replay_revokes_them_all()
     {
         var email = $"staff-{Uid()}@wall.test";
         const string password = "StaffHorse1!";
@@ -224,8 +233,8 @@ public sealed class PlatformSessionTests : IClassFixture<PostgresFixture>, IDisp
 
         var auth = NewAuth(new CapturingSender());
 
-        var login = await auth.LoginAsync(new LoginRequest(email, password, "10.0.0.10", "platform"));
-        Assert.True(login.IsSuccess, login.Error ?? "platform login refused");
+        var login = await auth.LoginAsync(new LoginRequest(email, password, "10.0.0.10"));
+        Assert.True(login.IsSuccess, login.Error ?? "staff login refused");
         var rt1 = login.Value.RefreshToken;
 
         var first = await auth.RefreshAsync(new RefreshRequest(rt1));
@@ -267,16 +276,21 @@ public sealed class PlatformSessionTests : IClassFixture<PostgresFixture>, IDisp
         Assert.Equal(IdentityErrors.InvalidCredentials, login.Error);
     }
 
-    // ---- T2.10: the platform reset door is realm-keyed and creates no oracle ---
+    // ---- T2.10: the shared reset door answers every address the same way -------
 
     [Fact]
-    public async Task a_platform_reset_for_a_customer_email_answers_204_and_creates_no_token()
+    public async Task the_shared_reset_door_answers_204_and_tokens_only_the_address_that_owns_it()
     {
         var tenant = await RegisterAsync();
+        var unknown = $"{Uid()}-ghost@wall.test";
 
-        var reset = await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/reset-password",
+        var known = await SendAsync(HttpMethod.Post, "/api/v1/auth/reset-password",
             new { email = tenant.AdminUser.Email });
-        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);   // same answer for every address
+        Assert.Equal(HttpStatusCode.NoContent, known.StatusCode);
+
+        var ghost = await SendAsync(HttpMethod.Post, "/api/v1/auth/reset-password",
+            new { email = unknown });
+        Assert.Equal(HttpStatusCode.NoContent, ghost.StatusCode);   // same answer for every address
 
         await using var conn = await _pg.Owner.OpenConnectionAsync();
         await using var count = new NpgsqlCommand("""
@@ -285,13 +299,13 @@ public sealed class PlatformSessionTests : IClassFixture<PostgresFixture>, IDisp
              WHERE u.email = @e
             """, conn);
         count.Parameters.AddWithValue("e", tenant.AdminUser.Email);
-        Assert.Equal(0L, (long)(await count.ExecuteScalarAsync())!);
+        Assert.Equal(1L, (long)(await count.ExecuteScalarAsync())!);   // only the real row is tokenised
     }
 
-    // ---- T2.11: logout is idempotent in both realms ---------------------------
+    // ---- T2.11: logout is idempotent, staff or customer, on the one door ------ 
 
     [Fact]
-    public async Task logout_is_idempotent_in_both_realms()
+    public async Task logout_is_idempotent_on_the_single_door()
     {
         var tenant = await RegisterAsync();
 
@@ -307,14 +321,14 @@ public sealed class PlatformSessionTests : IClassFixture<PostgresFixture>, IDisp
         var staffEmail = $"staff-{Uid()}@wall.test";
         await _pg.CreatePlatformAdminAsync(staffEmail, "StaffHorse1!");
 
-        var staffLogin = await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/login",
+        var staffLogin = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
             new { email = staffEmail, password = "StaffHorse1!" });
         Assert.Equal(HttpStatusCode.OK, staffLogin.StatusCode);
 
         Assert.Equal(HttpStatusCode.NoContent,
-            (await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/logout", null)).StatusCode);
+            (await SendAsync(HttpMethod.Post, "/api/v1/auth/logout", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent,
-            (await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/logout", null)).StatusCode);
+            (await SendAsync(HttpMethod.Post, "/api/v1/auth/logout", null)).StatusCode);
     }
 
     // ---- T2.12: the session lane is per USER, not per tenant ------------------

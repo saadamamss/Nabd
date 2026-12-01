@@ -328,7 +328,7 @@ public sealed class HttpWallTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Contains("role", names);
         Assert.Contains("locale", names);
         Assert.Contains("displayName", names);
-        Assert.DoesNotContain("realm", names);          // the realm is the route, not a field
+        Assert.DoesNotContain("realm", names);          // the realm is the row, not a field
 
         Assert.Equal(tenant.TenantId, user.GetProperty("tenantId").GetGuid());
         Assert.Equal("tenant_admin", user.GetProperty("role").GetString());
@@ -340,19 +340,21 @@ public sealed class HttpWallTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal("tenant_admin", payload["roles"]);
     }
 
-    // T2.3 — a staff email on the customer door is the same generic denial as a wrong password.
+    // T2.3 — a wrong password for a staff address is the same generic denial as an unknown one:
+    // one door did not cost the anti-enumeration wall, it made it the only answer.
     [Fact]
-    public async Task a_staff_email_on_the_customer_door_gets_the_generic_denial()
+    public async Task a_wrong_password_for_a_staff_address_gets_the_generic_denial()
     {
         var email = $"staff-{Uid()}@wall.test";
-        const string password = "CorrectHorse1!";
-        await _pg.CreatePlatformAdminAsync(email, password);
+        await _pg.CreatePlatformAdminAsync(email, "CorrectHorse1!");
 
-        var login = await SendAsync(HttpMethod.Post, "/api/v1/auth/login", new { email, password });
-        Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+        var wrongPassword = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
+            new { email, password = "WrongHorse9!" });
+        var unknownAddress = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
+            new { email = $"{Uid()}-ghost@wall.test", password = "CorrectHorse1!" });
 
-        var root = JsonDocument.Parse(await BodyAsync(login)).RootElement;
-        Assert.Equal(IdentityErrors.InvalidCredentials, root.GetProperty("code").GetString());
-        Assert.False(root.TryGetProperty("accessToken", out _));
+        Assert.Equal(HttpStatusCode.Unauthorized, wrongPassword.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, unknownAddress.StatusCode);
+        Assert.Equal(await BodyAsync(unknownAddress), await BodyAsync(wrongPassword));   // byte-identical
     }
 }

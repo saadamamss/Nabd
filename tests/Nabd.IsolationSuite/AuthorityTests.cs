@@ -260,7 +260,7 @@ public sealed class AuthorityTests : IClassFixture<PostgresFixture>, IDisposable
         const string password = "StaffHorse1!";
         await _pg.CreatePlatformAdminAsync(email, password);
 
-        var login = await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/login",
+        var login = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
             new { email, password });
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
 

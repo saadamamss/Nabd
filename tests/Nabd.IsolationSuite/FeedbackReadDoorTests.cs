@@ -95,7 +95,7 @@ public sealed class FeedbackReadDoorTests : IClassFixture<PostgresFixture>, IDis
         var email = $"{Uid()}-staff@fb-read.test";
         await _pg.CreatePlatformAdminAsync(email, "StaffHorse1!");
 
-        var login = await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/login",
+        var login = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
             new { email, password = "StaffHorse1!" });
         Assert.True(login.IsSuccessStatusCode, $"staff login → {(int)login.StatusCode}");
 

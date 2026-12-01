@@ -86,7 +86,7 @@ public sealed class PlatformFleetDoorTests : IClassFixture<PostgresFixture>, IDi
         var email = $"{Uid()}-staff@fleet-door.test";
         await _pg.CreatePlatformAdminAsync(email, "StaffHorse1!");
 
-        var login = await SendAsync(HttpMethod.Post, "/api/v1/platform/auth/login",
+        var login = await SendAsync(HttpMethod.Post, "/api/v1/auth/login",
             new { email, password = "StaffHorse1!" });
         Assert.True(login.IsSuccessStatusCode, $"staff login → {(int)login.StatusCode}");
 

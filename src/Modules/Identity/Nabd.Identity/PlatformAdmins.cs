@@ -14,7 +14,7 @@ namespace Nabd.Identity;
 /// </summary>
 public sealed class PlatformAdmins : IPlatformAdmins
 {
-    private const string Realm = "platform";   // never read from a request
+
 
     private readonly IdentityDb _db;
     private readonly IUserAuthentication _auth;
@@ -109,15 +109,15 @@ public sealed class PlatformAdmins : IPlatformAdmins
             return Result<PlatformAdminRow>.Failure(code);
         }
 
-        // The row exists and is committed at this point. The reset send is the S2b lane —
-        // realm-aware, so it can only touch the staff row with this address. If it fails the
-        // row STAYS and the outcome says so: an invite that half-succeeded is visible, and
-        // the console can resend. One audit line, as the spec requires.
+        // The row exists and is committed at this point. The reset send is the shared lane —
+        // realm-blind, and email is globally unique, so it can only touch this staff row. If it
+        // fails the row STAYS and the outcome says so: an invite that half-succeeded is
+        // visible, and the console can resend. One audit line, as the spec requires.
         var outcome = "created+invite_failed";
         try
         {
             var sent = await _auth.RequestPasswordResetAsync(
-                new ResetPasswordRequest(request.Email, Realm: Realm), ct);
+                new ResetPasswordRequest(request.Email), ct);
             if (sent.IsSuccess) outcome = "created+invited";
         }
         catch (Exception)

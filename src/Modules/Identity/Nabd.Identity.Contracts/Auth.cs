@@ -3,11 +3,10 @@ using Nabd.SharedKernel;
 namespace Nabd.Identity.Contracts;
 
 /// <remarks>
-/// <c>Realm</c> is decided by the ROUTE, never by the client: the customer controller hard-codes
-/// "tenant" and the platform controller hard-codes "platform" (spec 09b). The default keeps every
-/// existing caller compiling and is the customer realm, which is the only one this commit accepts.
+/// One door: email is globally unique, so the row this address resolves to names its own realm
+/// (<c>tenant_id</c> NULL = platform staff). The client never supplies a realm — spec 09b.
 /// </remarks>
-public sealed record LoginRequest(string Email, string Password, string? ClientIp = null, string Realm = "tenant");
+public sealed record LoginRequest(string Email, string Password, string? ClientIp = null);
 
 public sealed record LoginResult(UserSnapshot User, string AccessToken, string RefreshToken);
 
@@ -16,11 +15,11 @@ public sealed record RefreshRequest(string RefreshToken);
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 
 /// <remarks>
-/// The realm is the ROUTE's, exactly as <see cref="LoginRequest.Realm"/>: the customer door
-/// hard-codes "tenant", the platform door "platform". A staff row has no tenant and must still
-/// be resettable, or an invitation could never set a first password.
+/// One door, realm-blind like login: the address resolves to exactly one row, staff or customer.
+/// A staff row has no tenant and must still be resettable, or an invitation could never set a
+/// first password.
 /// </remarks>
-public sealed record ResetPasswordRequest(string Email, string? ClientIp = null, string Realm = "tenant");
+public sealed record ResetPasswordRequest(string Email, string? ClientIp = null);
 
 public sealed record ResetConfirmRequest(string Token, string NewPassword);
 

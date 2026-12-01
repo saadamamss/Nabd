@@ -37,10 +37,10 @@ const MIXED_SESSION = {
   accessToken: 'access-3',
 };
 
-function run(): true | UrlTree {
-  return TestBed.runInInjectionContext(() => platformGuard({} as never, {} as never)) as
-    | true
-    | UrlTree;
+function run(url = '/platform/users'): true | UrlTree {
+  return TestBed.runInInjectionContext(() =>
+    platformGuard({} as never, { url } as never),
+  ) as true | UrlTree;
 }
 
 describe('platformGuard', () => {
@@ -68,10 +68,10 @@ describe('platformGuard', () => {
     expect(router.serializeUrl(result as UrlTree)).toBe('/overview');
   });
 
-  it('T7.3 an anonymous visitor is sent to the staff door, not the customer login', () => {
+  it('T7.3 an anonymous visitor goes to the one sign-in door with the page it asked for', () => {
     const result = run();
     expect(result instanceof UrlTree).toBe(true);
-    expect(router.serializeUrl(result as UrlTree)).toBe('/platform/login');
+    expect(router.serializeUrl(result as UrlTree)).toBe('/login?returnUrl=%2Fplatform%2Fusers');
   });
 
   it('T7.3 the role without the realm still fails', () => {

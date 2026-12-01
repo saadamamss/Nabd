@@ -12,6 +12,8 @@ using Nabd.Identity.Contracts;
 /// </summary>
 public sealed class PlatformIdentitySchemaTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
+    private static string Token() => Guid.NewGuid().ToString("N")[..12].ToLowerInvariant();
+
     private async Task<(Guid TenantId, Guid AdminId)> RegisterAsync(string email, string slug)
     {
         var registration = new TenantRegistration(pg.Db);
@@ -41,39 +43,41 @@ public sealed class PlatformIdentitySchemaTests(PostgresFixture pg) : IClassFixt
 
     // T1.2
     [Fact]
-    public async Task the_same_email_may_exist_in_both_realms()
+    public async Task one_email_is_one_account_across_both_realms()
     {
-        const string email = "both-realms@suite.test";
+        var email = $"{Token()}-one-address@suite.test";
 
         var staffId = await pg.CreatePlatformAdminAsync(email, "CorrectHorse1");
-        var (tenantId, customerId) = await RegisterAsync(email, "suite-both-realms");
 
-        Assert.NotEqual(staffId, customerId);
+        // The staff row exists first; a customer registration for the same address must fail.
+        var registration = new TenantRegistration(pg.Db);
+        var second = await registration.RegisterTenantAsync(new RegisterTenantRequest(
+            Name: "Suite One Address",
+            Slug: $"suite-one-address-{Token()}",
+            AdminEmail: email,
+            AdminDisplayName: "Would-Be Customer",
+            AdminPassword: "CorrectHorse1",
+            AdminLocale: "en"));
+
+        Assert.False(second.IsSuccess);
+        Assert.Equal(IdentityErrors.EmailTaken, second.Error);
 
         await using var conn = await pg.Owner.OpenConnectionAsync();
-        await using var cmd = new NpgsqlCommand("""
-            SELECT id, tenant_id FROM identity.users WHERE email = @email ORDER BY tenant_id NULLS FIRST
-            """, conn);
+        await using var cmd = new NpgsqlCommand(
+            "SELECT count(*) FROM identity.users WHERE email = @email", conn);
         cmd.Parameters.AddWithValue("email", email);
 
-        await using var reader = await cmd.ExecuteReaderAsync();
-        Assert.True(await reader.ReadAsync());
-        Assert.Equal(staffId, reader.GetGuid(0));
-        Assert.True(reader.IsDBNull(1));                    // the staff row
-
-        Assert.True(await reader.ReadAsync());
-        Assert.Equal(customerId, reader.GetGuid(0));
-        Assert.Equal(tenantId, reader.GetGuid(1));          // the customer row
-
-        Assert.False(await reader.ReadAsync());             // exactly two rows, one per realm
+        Assert.Equal(1L, (long)(await cmd.ExecuteScalarAsync())!);   // exactly one account, ever
+        Assert.NotEqual(Guid.Empty, staffId);
     }
 
     // T1.3
     [Fact]
-    public async Task the_same_email_twice_in_one_realm_is_refused()
+    public async Task the_same_email_twice_is_refused_whatever_the_realm()
     {
         // tenant realm: the email already held by a live customer
-        var (tenantId, _) = await RegisterAsync("dup-customer@suite.test", "suite-dup-customer");
+        var customerEmail = $"{Token()}-dup-customer@suite.test";
+        var (tenantId, _) = await RegisterAsync(customerEmail, $"suite-dup-{Token()}");
 
         var otherTenant = Guid.NewGuid();
         await using var conn = await pg.Owner.OpenConnectionAsync();
@@ -92,24 +96,22 @@ public sealed class PlatformIdentitySchemaTests(PostgresFixture pg) : IClassFixt
         {
             await using var insert = new NpgsqlCommand("""
                 INSERT INTO identity.users (id, tenant_id, email, display_name, locale, password_hash)
-                VALUES (@id, @tenant, 'dup-customer@suite.test', 'Duplicate', 'en', 'x')
+                VALUES (@id, @tenant, @email, 'Duplicate', 'en', 'x')
                 """, conn);
             insert.Parameters.AddWithValue("id", Guid.NewGuid());
             insert.Parameters.AddWithValue("tenant", otherTenant);
+            insert.Parameters.AddWithValue("email", customerEmail);
             await insert.ExecuteNonQueryAsync();
         });
         Assert.Equal("23505", tenantDup.SqlState);
-        Assert.Equal("uq_users_email_tenant", tenantDup.ConstraintName);
+        Assert.Equal("uq_users_email", tenantDup.ConstraintName);
         Assert.NotEqual(Guid.Empty, tenantId);
 
-        // platform realm: the same staff email twice
-        const string staffEmail = "dup-staff@suite.test";
-        await pg.CreatePlatformAdminAsync(staffEmail, "CorrectHorse1");
-
+        // platform realm: a staff row cannot take an address a customer already holds
         var staffDup = await Assert.ThrowsAsync<PostgresException>(async () =>
-            await pg.CreatePlatformAdminAsync(staffEmail, "CorrectHorse1"));
+            await pg.CreatePlatformAdminAsync(customerEmail, "CorrectHorse1"));
         Assert.Equal("23505", staffDup.SqlState);
-        Assert.Equal("uq_users_email_platform", staffDup.ConstraintName);
+        Assert.Equal("uq_users_email", staffDup.ConstraintName);
     }
 
     // T1.5
@@ -218,36 +220,36 @@ public sealed class PlatformIdentitySchemaTests(PostgresFixture pg) : IClassFixt
 
     // T1.10
     [Fact]
-    public async Task the_lookup_resolves_per_realm()
+    public async Task the_lookup_resolves_the_row_and_its_realm_from_the_address_alone()
     {
-        const string email = "realm-lookup@suite.test";
+        var staffEmail = $"{Token()}-staff-lookup@suite.test";
+        var customerEmail = $"{Token()}-customer-lookup@suite.test";
 
-        var staffId = await pg.CreatePlatformAdminAsync(email, "CorrectHorse1");
-        var (tenantId, customerId) = await RegisterAsync(email, "suite-realm-lookup");
+        var staffId = await pg.CreatePlatformAdminAsync(staffEmail, "CorrectHorse1");
+        var (tenantId, customerId) = await RegisterAsync(customerEmail, $"suite-lookup-{Token()}");
 
         await using var conn = await pg.Db.OpenPreAuthConnectionAsync();
 
-        async Task<(Guid UserId, Guid? TenantId, int Rows)> LookupAsync(string realm)
+        async Task<(Guid UserId, Guid? TenantId)> LookupAsync(string email)
         {
             await using var cmd = new NpgsqlCommand(
-                "SELECT user_id, tenant_id FROM identity.find_login_user(@email, @realm)", conn);
+                "SELECT user_id, tenant_id FROM identity.find_login_user(@email)", conn);
             cmd.Parameters.AddWithValue("email", email);
-            cmd.Parameters.AddWithValue("realm", realm);
 
             await using var reader = await cmd.ExecuteReaderAsync();
             Assert.True(await reader.ReadAsync());
             var userId = reader.GetGuid(0);
             var tenant = reader.IsDBNull(1) ? (Guid?)null : reader.GetGuid(1);
             Assert.False(await reader.ReadAsync());          // exactly one row
-            return (userId, tenant, 1);
+            return (userId, tenant);
         }
 
-        var platform = await LookupAsync("platform");
-        Assert.Equal(staffId, platform.UserId);
-        Assert.Null(platform.TenantId);
+        var staff = await LookupAsync(staffEmail);
+        Assert.Equal(staffId, staff.UserId);
+        Assert.Null(staff.TenantId);                         // the row names the staff realm
 
-        var tenant = await LookupAsync("tenant");
-        Assert.Equal(customerId, tenant.UserId);
-        Assert.Equal(tenantId, tenant.TenantId);
+        var customer = await LookupAsync(customerEmail);
+        Assert.Equal(customerId, customer.UserId);
+        Assert.Equal(tenantId, customer.TenantId);
     }
 }

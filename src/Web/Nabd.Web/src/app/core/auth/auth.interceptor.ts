@@ -5,16 +5,9 @@ import { catchError, switchMap, throwError } from 'rxjs';
 import { NoticeService } from '../ui/notice.service';
 import { AuthService } from './auth.service';
 
-const AUTH_DOORS = [
-  '/api/v1/auth/login',
-  '/api/v1/auth/refresh',
-  '/api/v1/auth/logout',
-  // spec 09b S2c: the platform twin is a pre-auth lane too; without these a
-  // failed platform login would trigger a tenant refresh and a false redirect.
-  '/api/v1/platform/auth/login',
-  '/api/v1/platform/auth/refresh',
-  '/api/v1/platform/auth/logout',
-];
+// spec 09b: ONE door for both realms, so the pre-auth lane is the three tenant-named
+// routes and nothing else. A failed staff login is a failed login here too.
+const AUTH_DOORS = ['/api/v1/auth/login', '/api/v1/auth/refresh', '/api/v1/auth/logout'];
 
 /**
  * The password-change door. Its 401 is a *credential* answer (wrong current

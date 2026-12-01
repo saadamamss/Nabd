@@ -385,44 +385,37 @@ public sealed class PlatformUsersTests(PostgresFixture pg) : IClassFixture<Postg
             "SELECT count(*) FROM identity.users WHERE id = @u AND tenant_id IS NULL", ("u", peerStaffId)));
     }
 
-    // ---- T4.8: one address, two realms — three legs through the real doors ---------------
-    // The check now filters `tenant_id IS NOT NULL`, which is the partial index's own
-    // predicate. RLS already hides the other realm on these connections, so this fact is a
-    // pin (the spec says so): it proves the RULE, and the index proves it survives a
-    // skipped check.
+    // ---- T4.8: one address, one account — every leg refuses a taken email -----------------
+    // The global unique index is the wall; the checks above it are the sentence. RLS already
+    // hides the other realm on these connections, so this fact pins the RULE, and the index
+    // proves it survives a skipped check.
 
     [Fact]
-    public async Task a_staff_email_does_not_block_a_customer_and_a_customer_duplicate_still_does()
+    public async Task a_taken_address_is_refused_by_registration_the_tenant_door_and_the_index()
     {
-        var leg1Email = $"shared-{Uid()}@wall.test";
-        var leg2Email = $"door-{Uid()}@wall.test";
-        await pg.CreatePlatformAdminAsync(leg1Email, password: null);
-        await pg.CreatePlatformAdminAsync(leg2Email, password: null);
+        var staffEmail = $"shared-{Uid()}@wall.test";
+        var doorEmail = $"door-{Uid()}@wall.test";
+        await pg.CreatePlatformAdminAsync(staffEmail, password: null);
+        await pg.CreatePlatformAdminAsync(doorEmail, password: null);
 
-        // leg 1 — public registration with a staff-held email creates the tenant + admin row
+        // leg 1 — public registration with a staff-held address is refused
         var registration = new TenantRegistration(pg.Db);
         var registered = await registration.RegisterTenantAsync(new RegisterTenantRequest(
-            Name: "Shared email", Slug: $"shared-{Uid()}", AdminEmail: leg1Email,
+            Name: "Shared email", Slug: $"shared-{Uid()}", AdminEmail: staffEmail,
             AdminDisplayName: "Shared", AdminPassword: "CorrectHorse1!", AdminLocale: "en"));
-        Assert.True(registered.IsSuccess, registered.Error);
-        Assert.Equal(leg1Email, registered.Value.AdminUser.Email);
+        Assert.False(registered.IsSuccess);
+        Assert.Equal(IdentityErrors.EmailTaken, registered.Error);
 
-        // leg 2 — the TENANT user door, same story in an existing tenant
+        // leg 2 — the TENANT user door, same refusal in an existing tenant
         var b = await RegisterAsync("door-two");
         var tenantCaller = new CallerContext(b.AdminUserId, b.TenantId, ["tenant_admin"]);
         var created = await NewService().CreateUserAsync(tenantCaller, new NewUserRequest(
-            TargetTenantId: b.TenantId, Email: leg2Email, DisplayName: "Tenant Door",
+            TargetTenantId: b.TenantId, Email: doorEmail, DisplayName: "Tenant Door",
             Locale: "en", Password: "CorrectHorse1!", RoleCode: "viewer"));
-        Assert.True(created.IsSuccess, created.Error);
+        Assert.False(created.IsSuccess);
+        Assert.Equal(IdentityErrors.EmailTaken, created.Error);
 
-        // leg 3a — the SAME customer email twice is still refused by the check
-        var duplicate = await registration.RegisterTenantAsync(new RegisterTenantRequest(
-            Name: "Duplicate", Slug: $"dup-{Uid()}", AdminEmail: leg1Email,
-            AdminDisplayName: "Duplicate", AdminPassword: "CorrectHorse1!", AdminLocale: "en"));
-        Assert.False(duplicate.IsSuccess);
-        Assert.Equal(IdentityErrors.EmailTaken, duplicate.Error);
-
-        // leg 3b — and the index refuses it even if the check is skipped (owner lane)
+        // leg 3 — and the index refuses it even if the check is skipped (owner lane)
         var refusal = await Assert.ThrowsAsync<PostgresException>(async () =>
         {
             await using var conn = await pg.Owner.OpenConnectionAsync();
@@ -431,10 +424,10 @@ public sealed class PlatformUsersTests(PostgresFixture pg) : IClassFixture<Postg
                 VALUES (gen_random_uuid(), @t, @e, 'Duplicate', 'en', NULL)
                 """, conn);
             cmd.Parameters.AddWithValue("t", b.TenantId);
-            cmd.Parameters.AddWithValue("e", leg1Email);
+            cmd.Parameters.AddWithValue("e", staffEmail);
             await cmd.ExecuteNonQueryAsync();
         });
         Assert.Equal("23505", refusal.SqlState);
-        Assert.Equal("uq_users_email_tenant", refusal.ConstraintName);
+        Assert.Equal("uq_users_email", refusal.ConstraintName);
     }
 }
