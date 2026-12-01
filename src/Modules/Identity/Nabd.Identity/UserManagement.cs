@@ -191,13 +191,12 @@ public sealed class UserManagement : IUserManagement, IPlatformUsers
         var (conn, tx) = await _db.OpenTenantScopeAsync(tenantId, ct);
         try
         {
-            // The check is REALM-SCOPED (P5 spec 09b S4b, T4.8): a staff row may hold the same
-            // address as a customer, so only CUSTOMER rows can make this address taken. It
-            // matches uq_users_email_tenant (`WHERE tenant_id IS NOT NULL`); RLS already hides
-            // the other realm on this connection — the predicate keeps the intent explicit if
-            // the policy or the connection ever changes.
+            // One address, one account (P5 spec 09b, T4.8). RLS confines this scope to the
+            // tenant's own rows, so the query means "any address this tenant already uses".
+            // A staff row or another tenant's address is refused by the global uq_users_email
+            // and mapped to EmailTaken by the 23505 catch below.
             if (await ExistsAsync(conn, tx,
-                "SELECT EXISTS(SELECT 1 FROM identity.users WHERE email = @v AND tenant_id IS NOT NULL);",
+                "SELECT EXISTS(SELECT 1 FROM identity.users WHERE email = @v);",
                 request.Email, ct))
                 return Result<UserSnapshot>.Failure(IdentityErrors.EmailTaken);
 

@@ -10,8 +10,8 @@ using Xunit;
 //
 // T5.1 speaks through the service; T5.2/T5.3 also assert the ROW on the owner lane
 // (NULL password hash, one reset token) rather than trusting the service's own echo.
-// T5.7 exercises the reset lane directly: the invite's whole point is that the email
-// can only reach the staff row with that address, never the customer who shares it.
+// T5.7 exercises the reset lane directly: one address is one account, so the reset mail
+// has exactly one row it could ever reach.
 
 public sealed class PlatformAdminsTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {

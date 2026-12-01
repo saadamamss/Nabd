@@ -20,7 +20,9 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM identity.users a WHERE a.id = p_actor AND a.tenant_id IS NULL) THEN
         RETURN 'identity:forbidden';
     END IF;
-    IF EXISTS (SELECT 1 FROM identity.users WHERE email = p_email AND tenant_id IS NULL) THEN
+    -- Email is one global namespace (spec 09b: one address, one account), so a customer-held
+    -- address is refused here too; uq_users_email remains the final wall under the race.
+    IF EXISTS (SELECT 1 FROM identity.users WHERE email = p_email) THEN
         RETURN 'identity:email_taken';
     END IF;
     INSERT INTO identity.users (id, tenant_id, email, display_name, locale, password_hash)
