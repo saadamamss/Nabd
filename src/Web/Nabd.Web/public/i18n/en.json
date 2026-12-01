@@ -522,6 +522,21 @@
       "count": "{{shown}} of {{total}}",
       "empty": "No feedback has been sent yet.",
       "refresh": "Refresh"
+    },
+    "users": {
+      "title": "Platform users",
+      "body": "Every customer account on this deployment. The staff accounts live on the admins page; these doors cannot reach one.",
+      "email": "Email",
+      "name": "Display name",
+      "tenant": "Workspace",
+      "role": "Role",
+      "locale": "Language",
+      "created": "Created",
+      "create": "Create user",
+      "delete": "Delete",
+      "empty": "No customer accounts match this filter.",
+      "allTenants": "All workspaces",
+      "count": "{{shown}} of {{total}}"
     }
   }
 }

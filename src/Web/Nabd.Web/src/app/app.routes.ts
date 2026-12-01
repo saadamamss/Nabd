@@ -8,6 +8,7 @@ import { ResetPasswordPage } from './pages/reset-password/reset-password';
 import { AccountPage } from './pages/settings/account';
 import { NotificationsPage } from './pages/settings/notifications/notifications';
 import { PlatformPage } from './pages/platform/platform';
+import { PlatformUsersPage } from './pages/platform-users/platform-users';
 import { PlatformFeedbackPage } from './pages/platform/platform-feedback';
 import { UsersPage } from './pages/users/users';
 import { AssetsPage } from './pages/assets/assets';
@@ -55,6 +56,12 @@ export const routes: Routes = [
       {
         path: 'platform',
         component: PlatformPage,
+        canActivate: [platformGuard],
+      },
+      // P5 spec 09b S7b: the fleet-wide customer accounts, over S4's doors.
+      {
+        path: 'platform/users',
+        component: PlatformUsersPage,
         canActivate: [platformGuard],
       },
       // P5 spec 09 S3 (`D-fb-screen`): the owner's read over spec 06's door.
