@@ -74,4 +74,5 @@ public static class IdentityErrors
     public const string ResetTokenDead = "identity:reset_token_dead";
     public const string WeakPassword = "identity:weak_password";
     public const string TenantDisabled = "identity:tenant_disabled";
+    public const string PlatformExists = "identity:platform_exists";   // S6: the bootstrap door closed itself
 }
