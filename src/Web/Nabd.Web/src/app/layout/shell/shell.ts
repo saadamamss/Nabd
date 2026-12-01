@@ -16,6 +16,8 @@ interface NavItem {
   platformOnly?: boolean;
   /** Customer workspace area: needs a tenant, so a staff session never sees it. */
   tenantOnly?: boolean;
+  /** Only "here", not "under here": /platform has its own children in the rail. */
+  exact?: boolean;
 }
 
 const ROLE_KEYS: Readonly<Record<string, string>> = {
@@ -87,6 +89,7 @@ export class Shell implements OnInit {
       path: '/platform',
       key: 'nav.platform',
       platformOnly: true,
+      exact: true,
       icons: ['M4 4.5h16v6H4Z', 'M4 13.5h16v6H4Z', 'M7.5 7.5h.01', 'M7.5 16.5h.01'],
     },
     {
@@ -120,6 +123,12 @@ export class Shell implements OnInit {
     return this.navItems.filter(
       (item) => (!item.platformOnly || isPlatformAdmin) && (!item.tenantOnly || hasTenant),
     );
+  });
+
+  /** The brand returns to the realm's own home: staff have no customer overview. */
+  readonly homePath = computed(() => {
+    const user = this.auth.user();
+    return user?.role === PLATFORM_ADMIN && user.tenantId === null ? '/platform' : '/overview';
   });
 
   readonly roleKey = computed(() => ROLE_KEYS[this.auth.user()?.role ?? ''] ?? 'roles.member');
