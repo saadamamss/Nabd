@@ -1,11 +1,13 @@
-# Nabd dev environment (08 §2 'dev' row) — `docker compose --env-file .env up -d`
+# Nabd dev environment (08 §2 'dev' row) — `docker compose -f docker-compose.dev.yml --env-file .env up -d`
 # Staging/production use DIFFERENT env files (07 §7) — never copy secrets into code.
+# NOTE: the file is NOT named compose.yaml, so every command needs `-f docker-compose.dev.yml`
+# (Compose only auto-detects compose.yaml / docker-compose.yml; without -f: "no configuration file provided").
 #
 # ── Lean-machine mode (8th-gen i5 / 12 GB laptop is MORE than this needs) ──
 #   Every service is memory-capped and belongs to a profile, so you only run
 #   what your current phase needs:
-#     P1–P2 (auth, assets, coding):   docker compose --env-file .env up -d          # postgres only
-#     P3+  (ingestion needs brokers): docker compose --env-file .env --profile mqtt --profile queue up -d
+#     P1–P2 (auth, assets, coding):   docker compose -f docker-compose.dev.yml --env-file .env up -d   # postgres only
+#     P3+  (ingestion needs brokers): docker compose -f docker-compose.dev.yml --env-file .env --profile mqtt --profile queue up -d
 #   Check real usage anytime: docker stats
 
 

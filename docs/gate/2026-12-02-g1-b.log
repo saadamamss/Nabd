@@ -1,0 +1,720 @@
+
+The first platform admin (0039 is a one-shot; down -v erases the only staff row):
+
+
+=== preflight ===
+compose : docker-compose.dev.yml parses (postgres + mqtt + queue)
+branch : gate-p5-spec10 @ dc1034d
+date   : 2026-12-02T04:02:21+02:00
+host   : Linux 7.0.0-43-generic / 8 cores / 11 GiB
+=== preflight: 0s ===
+
+=== wipe (down -v) ===
+ Container nabd-postgres Stopping 
+ Container nabd-rabbitmq Stopping 
+ Container nabd-emqx Stopping 
+ Container nabd-postgres Stopped 
+ Container nabd-postgres Removing 
+ Container nabd-postgres Removed 
+ Container nabd-rabbitmq Stopped 
+ Container nabd-rabbitmq Removing 
+ Container nabd-rabbitmq Removed 
+ Container nabd-emqx Stopped 
+ Container nabd-emqx Removing 
+ Container nabd-emqx Removed 
+ Volume nabd_nabd-pgdata Removing 
+ Volume nabd_nabd-emqx-data Removing 
+ Volume nabd_nabd-rabbitmq-data Removing 
+ Volume nabd_nabd-emqx-log Removing 
+ Network nabd_nabd-dev Removing 
+ Volume nabd_nabd-pgdata Removed 
+ Volume nabd_nabd-emqx-data Removed 
+ Volume nabd_nabd-rabbitmq-data Removed 
+ Volume nabd_nabd-emqx-log Removed 
+ Network nabd_nabd-dev Removed 
+volumes gone: 0 nabd volumes remain
+=== wipe (down -v): 4s ===
+
+=== compose up ===
+ Network nabd_nabd-dev Creating 
+ Network nabd_nabd-dev Creating 
+ Volume nabd_nabd-pgdata Creating 
+ Volume nabd_nabd-emqx-data Creating 
+ Volume nabd_nabd-emqx-log Creating 
+ Volume nabd_nabd-emqx-log Creating 
+ Volume nabd_nabd-emqx-data Creating 
+ Volume nabd_nabd-pgdata Creating 
+ Volume nabd_nabd-rabbitmq-data Creating 
+ Volume nabd_nabd-rabbitmq-data Creating 
+ Volume nabd_nabd-emqx-log Created 
+ Volume nabd_nabd-emqx-log Created 
+ Volume nabd_nabd-emqx-data Created 
+ Volume nabd_nabd-emqx-data Created 
+ Volume nabd_nabd-rabbitmq-data Created 
+ Volume nabd_nabd-rabbitmq-data Created 
+ Volume nabd_nabd-pgdata Created 
+ Volume nabd_nabd-pgdata Created 
+ Network nabd_nabd-dev Created 
+ Network nabd_nabd-dev Created 
+ Container nabd-rabbitmq Creating 
+ Container nabd-postgres Creating 
+ Container nabd-emqx Creating 
+ Container nabd-emqx Created 
+ Container nabd-postgres Created 
+ Container nabd-rabbitmq Created 
+ Container nabd-postgres Starting 
+ Container nabd-emqx Starting 
+ Container nabd-rabbitmq Starting 
+ Container nabd-postgres Started 
+ Container nabd-emqx Started 
+ Container nabd-rabbitmq Started 
+/var/run/postgresql:5432 - accepting connections
+nabd-emqx	Up 6 seconds (health: starting)
+nabd-postgres	Up 6 seconds (healthy)
+nabd-rabbitmq	Up 6 seconds (health: starting)
+=== compose up: 7s ===
+
+=== migrations ===
+CREATE SCHEMA
+CREATE TABLE
+apply 0001__identity.sql
+CREATE EXTENSION
+CREATE SCHEMA
+CREATE TABLE
+CREATE TABLE
+INSERT 0 1
+done  0001__identity.sql
+apply 0002__assets.sql
+CREATE SCHEMA
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE TABLE
+INSERT 0 1
+done  0002__assets.sql
+apply 0003__telemetry.sql
+CREATE EXTENSION
+psql:<stdin>:2: NOTICE:  extension "timescaledb" already exists, skipping
+CREATE SCHEMA
+CREATE TABLE
+    create_hypertable     
+--------------------------
+ (1,telemetry,readings,t)
+(1 row)
+
+ALTER TABLE
+CREATE INDEX
+CREATE TABLE
+INSERT 0 1
+done  0003__telemetry.sql
+apply 0004__identity_rbac.sql
+BEGIN
+psql:<stdin>:5: WARNING:  there is already a transaction in progress
+ALTER TABLE
+CREATE TABLE
+INSERT 0 3
+CREATE TABLE
+ALTER TABLE
+ALTER TABLE
+CREATE INDEX
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0004__identity_rbac.sql
+apply 0005__identity_app_role.sql
+DO
+GRANT
+GRANT
+GRANT
+GRANT
+INSERT 0 1
+done  0005__identity_app_role.sql
+apply 0006__tenant_wall_missing_ok.sql
+BEGIN
+psql:<stdin>:9: WARNING:  there is already a transaction in progress
+DROP POLICY
+DROP POLICY
+DROP POLICY
+DROP POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+CREATE POLICY
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0006__tenant_wall_missing_ok.sql
+apply 0007__identity_login_lookup.sql
+BEGIN
+psql:<stdin>:14: WARNING:  there is already a transaction in progress
+CREATE FUNCTION
+COMMENT
+REVOKE
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0007__identity_login_lookup.sql
+apply 0008__identity_refresh_lookup.sql
+BEGIN
+psql:<stdin>:7: WARNING:  there is already a transaction in progress
+CREATE FUNCTION
+COMMENT
+REVOKE
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0008__identity_refresh_lookup.sql
+apply 0009__password_reset.sql
+psql:<stdin>:7: WARNING:  there is already a transaction in progress
+BEGIN
+CREATE TABLE
+CREATE INDEX
+ALTER TABLE
+CREATE POLICY
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+GRANT
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0009__password_reset.sql
+apply 0010__reset_token_grants.sql
+GRANT
+GRANT
+INSERT 0 1
+done  0010__reset_token_grants.sql
+apply 0011__identity_admin_role.sql
+DO
+GRANT
+GRANT
+INSERT 0 1
+done  0011__identity_admin_role.sql
+apply 0012__assets_wall.sql
+psql:<stdin>:5: WARNING:  there is already a transaction in progress
+BEGIN
+psql:<stdin>:8: NOTICE:  policy "tenant_isolation_assets" for relation "assets.assets" does not exist, skipping
+DROP POLICY
+ALTER TABLE
+CREATE POLICY
+DROP POLICY
+psql:<stdin>:14: NOTICE:  policy "tenant_isolation_devices" for relation "assets.devices" does not exist, skipping
+ALTER TABLE
+CREATE POLICY
+CREATE TABLE
+CREATE INDEX
+ALTER TABLE
+psql:<stdin>:32: NOTICE:  policy "tenant_isolation_device_credentials" for relation "assets.device_credentials_log" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+GRANT
+GRANT
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0012__assets_wall.sql
+apply 0013__assets_notes.sql
+ALTER TABLE
+INSERT 0 1
+done  0013__assets_notes.sql
+apply 0014__device_token_lookup.sql
+CREATE FUNCTION
+REVOKE
+GRANT
+INSERT 0 1
+done  0014__device_token_lookup.sql
+apply 0015__template_seeds.sql
+INSERT 0 2
+INSERT 0 4
+INSERT 0 1
+done  0015__template_seeds.sql
+apply 0016__device_tenant_lookup.sql
+CREATE FUNCTION
+REVOKE
+GRANT
+INSERT 0 1
+done  0016__device_tenant_lookup.sql
+apply 0017__device_channel_lookup.sql
+CREATE FUNCTION
+REVOKE
+GRANT
+INSERT 0 1
+done  0017__device_channel_lookup.sql
+apply 0018__telemetry_grants.sql
+GRANT
+GRANT
+INSERT 0 1
+done  0018__telemetry_grants.sql
+apply 0019__telemetry_raw_rejects.sql
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+GRANT
+INSERT 0 1
+done  0019__telemetry_raw_rejects.sql
+apply 0020__device_set_resolver.sql
+CREATE FUNCTION
+REVOKE
+GRANT
+INSERT 0 1
+done  0020__device_set_resolver.sql
+apply 0021__rules.sql
+BEGIN
+psql:<stdin>:7: WARNING:  there is already a transaction in progress
+CREATE SCHEMA
+CREATE TABLE
+ALTER TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE TABLE
+ALTER TABLE
+psql:<stdin>:62: NOTICE:  policy "tenant_isolation_rules" for relation "rules.rules" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+GRANT
+GRANT
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0021__rules.sql
+apply 0022__alerting.sql
+psql:<stdin>:4: WARNING:  there is already a transaction in progress
+BEGIN
+CREATE SCHEMA
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE TABLE
+CREATE INDEX
+CREATE TABLE
+CREATE INDEX
+ALTER TABLE
+DROP POLICY
+psql:<stdin>:76: NOTICE:  policy "tenant_isolation_alerts" for relation "alerting.alerts" does not exist, skipping
+CREATE POLICY
+ALTER TABLE
+DROP POLICY
+psql:<stdin>:81: NOTICE:  policy "tenant_isolation_alert_events" for relation "alerting.alert_events" does not exist, skipping
+CREATE POLICY
+ALTER TABLE
+psql:<stdin>:86: NOTICE:  policy "tenant_isolation_notification_log" for relation "alerting.notification_log" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+GRANT
+GRANT
+GRANT
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0022__alerting.sql
+apply 0023__mute_windows.sql
+psql:<stdin>:3: WARNING:  there is already a transaction in progress
+BEGIN
+CREATE TABLE
+CREATE INDEX
+ALTER TABLE
+DROP POLICY
+psql:<stdin>:19: NOTICE:  policy "tenant_isolation_mute_windows" for relation "rules.mute_windows" does not exist, skipping
+CREATE POLICY
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0023__mute_windows.sql
+apply 0024__rule_eval_fired.sql
+BEGIN
+psql:<stdin>:5: WARNING:  there is already a transaction in progress
+ALTER TABLE
+ALTER TABLE
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0024__rule_eval_fired.sql
+apply 0025__offline_watchdog.sql
+psql:<stdin>:5: WARNING:  there is already a transaction in progress
+BEGIN
+ALTER TABLE
+INSERT 0 0
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0025__offline_watchdog.sql
+apply 0026__notifications.sql
+psql:<stdin>:5: WARNING:  there is already a transaction in progress
+BEGIN
+CREATE SCHEMA
+CREATE TABLE
+CREATE TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+psql:<stdin>:45: NOTICE:  policy "read_channel_config" for relation "notifications.channel_config" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+ALTER TABLE
+psql:<stdin>:50: NOTICE:  policy "read_message_templates" for relation "notifications.message_templates" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+GRANT
+GRANT
+INSERT 0 6
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0026__notifications.sql
+apply 0027__telegram.sql
+BEGIN
+psql:<stdin>:5: WARNING:  there is already a transaction in progress
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+ALTER TABLE
+DROP POLICY
+psql:<stdin>:52: NOTICE:  policy "tenant_isolation_user_channels" for relation "notifications.user_channels" does not exist, skipping
+CREATE POLICY
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+ALTER TABLE
+psql:<stdin>:107: NOTICE:  constraint "notification_log_telegram_shape" of relation "notification_log" does not exist, skipping
+ALTER TABLE
+INSERT 0 6
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0027__telegram.sql
+apply 0028__asset_status.sql
+BEGIN
+psql:<stdin>:13: WARNING:  there is already a transaction in progress
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+psql:<stdin>:90: NOTICE:  trigger "alerts_notify_status" for relation "alerting.alerts" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0028__asset_status.sql
+apply 0029__history_aggregates.sql
+BEGIN
+psql:<stdin>:13: WARNING:  there is already a transaction in progress
+CREATE MATERIALIZED VIEW
+ALTER MATERIALIZED VIEW
+CREATE MATERIALIZED VIEW
+ALTER MATERIALIZED VIEW
+ add_continuous_aggregate_policy 
+---------------------------------
+                            1000
+(1 row)
+
+ add_continuous_aggregate_policy 
+---------------------------------
+                            1001
+(1 row)
+
+REVOKE
+REVOKE
+GRANT
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0029__history_aggregates.sql
+apply 0030__feedback.sql
+BEGIN
+psql:<stdin>:6: WARNING:  there is already a transaction in progress
+CREATE SCHEMA
+GRANT
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+ALTER TABLE
+psql:<stdin>:50: NOTICE:  policy "tenant_isolation_feedback_messages" for relation "feedback.messages" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+GRANT
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0030__feedback.sql
+apply 0031__platform_usage_grants.sql
+psql:<stdin>:6: WARNING:  there is already a transaction in progress
+BEGIN
+GRANT
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0031__platform_usage_grants.sql
+apply 0032__rearm_offline_rule.sql
+BEGIN
+psql:<stdin>:17: WARNING:  there is already a transaction in progress
+ALTER TABLE
+DROP FUNCTION
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0032__rearm_offline_rule.sql
+apply 0033__rules_outbox.sql
+psql:<stdin>:16: WARNING:  there is already a transaction in progress
+BEGIN
+CREATE TABLE
+CREATE INDEX
+REVOKE
+GRANT
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0033__rules_outbox.sql
+apply 0034__platform_identity.sql
+BEGIN
+psql:<stdin>:18: WARNING:  there is already a transaction in progress
+ALTER TABLE
+COMMENT
+ALTER TABLE
+DROP INDEX
+psql:<stdin>:30: NOTICE:  index "uq_users_email_tenant" does not exist, skipping
+psql:<stdin>:31: NOTICE:  index "uq_users_email_platform" does not exist, skipping
+DROP INDEX
+CREATE INDEX
+DELETE 0
+CREATE INDEX
+DROP POLICY
+CREATE POLICY
+CREATE FUNCTION
+COMMENT
+REVOKE
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0034__platform_identity.sql
+apply 0035__user_scoped_session.sql
+psql:<stdin>:15: WARNING:  there is already a transaction in progress
+BEGIN
+DROP POLICY
+CREATE POLICY
+DROP POLICY
+CREATE POLICY
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0035__user_scoped_session.sql
+apply 0036__one_platform_role.sql
+BEGIN
+psql:<stdin>:10: WARNING:  there is already a transaction in progress
+DELETE 0
+psql:<stdin>:14: NOTICE:  constraint "user_roles_not_platform" of relation "user_roles" does not exist, skipping
+ALTER TABLE
+ALTER TABLE
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0036__one_platform_role.sql
+apply 0037__platform_user_list.sql
+BEGIN
+psql:<stdin>:14: WARNING:  there is already a transaction in progress
+CREATE FUNCTION
+COMMENT
+REVOKE
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0037__platform_user_list.sql
+apply 0038__platform_admin_doors.sql
+BEGIN
+psql:<stdin>:11: WARNING:  there is already a transaction in progress
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+COMMENT
+COMMENT
+COMMENT
+REVOKE
+REVOKE
+REVOKE
+GRANT
+GRANT
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0038__platform_admin_doors.sql
+apply 0039__bootstrap_platform_admin.sql
+psql:<stdin>:10: WARNING:  there is already a transaction in progress
+BEGIN
+CREATE FUNCTION
+COMMENT
+REVOKE
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0039__bootstrap_platform_admin.sql
+apply 0040__one_email_one_door.sql
+psql:<stdin>:10: WARNING:  there is already a transaction in progress
+BEGIN
+psql:<stdin>:13: NOTICE:  constraint "users_email_key" of relation "users" does not exist, skipping
+ALTER TABLE
+psql:<stdin>:14: NOTICE:  index "uq_users_email_tenant" does not exist, skipping
+DROP INDEX
+psql:<stdin>:15: NOTICE:  index "uq_users_email_platform" does not exist, skipping
+DROP INDEX
+psql:<stdin>:16: NOTICE:  relation "uq_users_email" already exists, skipping
+CREATE INDEX
+CREATE FUNCTION
+COMMENT
+REVOKE
+GRANT
+psql:<stdin>:36: NOTICE:  function identity.find_login_user(text,text) does not exist, skipping
+DROP FUNCTION
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0040__one_email_one_door.sql
+apply 0041__platform_admin_activation.sql
+psql:<stdin>:10: WARNING:  there is already a transaction in progress
+BEGIN
+DROP FUNCTION
+CREATE FUNCTION
+COMMENT
+REVOKE
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0041__platform_admin_activation.sql
+apply 0042__email_taken_is_global.sql
+psql:<stdin>:11: WARNING:  there is already a transaction in progress
+BEGIN
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMIT
+INSERT 0 1
+WARNING:  there is no transaction in progress
+done  0042__email_taken_is_global.sql
+ALL MIGRATIONS GREEN
+migrations: 42/42 applied, last = 0042__email_taken_is_global.sql
+the global email migration is the newest — good
+=== migrations: 8s ===
+
+=== db roles ===
+== role passwords from .env (never committed) ==
+   nabd_app: password applied (idempotent)
+   nabd_admin: password applied (idempotent)
+DB ROLES GREEN
+=== db roles: 0s ===
+
+=== dotnet build ===
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:04.58
+=== dotnet build: 5s ===
+
+=== web pipeline ===
+[2m Test Files [22m [1m[32m35 passed[39m[22m[90m (35)[39m
+                    | Initial total | 697.39 kB |               156.86 kB
+Application bundle generation complete. [6.798 seconds] - 2026-12-02T02:03:28.239Z
+web pipeline green (full log: /home/saad/Documents/telemetry/spikes/gate/2026-12-02-g1-b-web.log)
+=== web pipeline: 43s ===
+
+=== ApiHost ===
+ApiHost ready on http://localhost:5109 (log: /home/saad/Documents/telemetry/spikes/gate/2026-12-02-g1-b-api.log)
+=== ApiHost: 3s ===
+
+=== EMQX configure ===
+== login to the dashboard API ==
+== authentication: remove existing HTTP authenticator(s), create fresh ==
+   deleting authenticator password_based:http
+   authenticator created (url: http://host.docker.internal:5109/internal/emqx/auth)
+== authorization: replace the http source with a templated one ==
+   authorizer created (url: http://host.docker.internal:5109/internal/emqx/acl)
+== inflight window: raise mqtt.max_inflight on the global zone (P4 spec 01, R5) ==
+   mqtt.max_inflight = 200 (global zone)
+"max_inflight":200
+== verification: the chain as EMQX sees it ==
+[{"id":"password_based:http","backend":"http","body":{"password":"${password}","username":"${username}"},"connect_timeout":"15s","enable":true,"enable_pipelining":100,"headers":{"content-type":"application/json"},"mechanism":"password_based","method":"post","pool_size":8,"request_timeout":"5s","ssl":{"ciphers":[],"depth":10,"enable":false,"hibernate_after":"5s","log_level":"notice","reuse_sessions
+{"sources":[{"body":{"action":"${action}","topic":"${topic}","username":"${username}"},"connect_timeout":"15s","enable":true,"enable_pipelining":100,"headers":{"content-type":"application/json"},"method":"post","pool_size":8,"request_timeout":"30s","ssl":{"ciphers":[],"depth":10,"enable":false,"hibernate_after":"5s","log_level":"notice","reuse_sessions":true,"secure_renegotiate":true,"verify":"ver
+ALL EMQX CONFIG GREEN
+=== EMQX configure: 4s ===
+
+=== ProcessingHost ===
+consumer shards subscribed: 4/4
+=== ProcessingHost: 2s ===
+
+=== web app (:4200) ===
+proxy /api/v1/auth/login → HTTP 400 (want 4xx from the API)
+web app on http://localhost:4200 (proxying /api → http://localhost:5109; log: /home/saad/Documents/telemetry/spikes/gate/2026-12-02-g1-b-webapp.log)
+=== web app (:4200): 6s ===
+
+=== staff bootstrap ===
+
+created
+tenant-less staff rows: 1
+=== staff bootstrap: 4s ===
+
+=== logins + walls ===
+-- tenant registration (the public door, Arabic locale) --
+register: HTTP 200
+-- tenant login (expect tenant_admin, locale ar) --
+login: HTTP 200, role=tenant_admin, locale=ar
+-- staff login (expect platform_admin, locale en) --
+login: HTTP 200, role=platform_admin, locale=en
+-- the door walls (same door, two realms) --
+staff  → /platform/tenants: HTTP 200 (want 200)
+tenant → /platform/tenants: HTTP 403 (want 403)
+gate tenant: gate-b-1796177027@gate.test (throwaway; the password is not recorded)
+=== logins + walls: 1s ===
+
+=== privilege proofs ===
+privilege proof: t|t|t|t|t|f|f   (want t|t|t|t|t|f|f)
+uq_users_email: 1 (want 1) · platform_admin role rows: 0 (want 0)
+=== privilege proofs: 1s ===
+
+G1 GREEN — run b on dc1034d (88s)
+transcript: /home/saad/Documents/telemetry/docs/gate/2026-12-02-g1-b.log
+raw logs  : /home/saad/Documents/telemetry/spikes/gate/2026-12-02-g1-b-*.log
+hosts left running: ApiHost 380105, ProcessingHost 380212, web :4200
