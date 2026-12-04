@@ -35,6 +35,9 @@ dist/
 *.env
 !.env.example
 
+# ===== Backup sets (P6 spec 06: dumps + role manifests are secrets at rest) =====
+/backups/
+
 # ===== OS =====
 .DS_Store
 Thumbs.db
