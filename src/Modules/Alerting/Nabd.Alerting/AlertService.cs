@@ -80,7 +80,7 @@ public sealed class AlertService(AlertingDb db) : IAlerting
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -114,7 +114,7 @@ public sealed class AlertService(AlertingDb db) : IAlerting
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -189,7 +189,7 @@ public sealed class AlertService(AlertingDb db) : IAlerting
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -243,7 +243,7 @@ public sealed class AlertService(AlertingDb db) : IAlerting
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -300,7 +300,7 @@ public sealed class AlertService(AlertingDb db) : IAlerting
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -524,7 +524,7 @@ public sealed class AlertService(AlertingDb db) : IAlerting
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -627,7 +627,7 @@ public sealed class AlertService(AlertingDb db) : IAlerting
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
