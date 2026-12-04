@@ -470,6 +470,44 @@ public sealed class AssetHistoryTests : IClassFixture<PostgresFixture>, IDisposa
         Assert.Equal(1, point.N);
     }
 
+    // ---- P6 spec 01 S3: materialized prefix + a device-scoped raw tail ------
+
+    [Fact]
+    public async Task an_hourly_read_unions_the_materialized_prefix_with_the_assets_own_tail()
+    {
+        var tenant = await TenantAsync("union");
+
+        // asset A is the read target; asset B is a second device in the SAME tenant
+        // writing the same channel in the current hour. Its tail rows must never
+        // reach A's read (the S3 bug was the tenant's whole tail being scanned).
+        var assetA = await AssetAsync(tenant, "read-a");
+        var deviceA = await DeviceAsync(tenant, assetA);
+        var assetB = await AssetAsync(tenant, "read-b");
+        var deviceB = await DeviceAsync(tenant, assetB);
+
+        await SeedReadingAsync(tenant, deviceA, T0.AddMinutes(5), 5.0, seq: 1);
+        await SeedReadingAsync(tenant, deviceB, T0.AddMinutes(5), 99.0, seq: 2);
+        await MaterializeHourlyAsync(T0, T0.AddHours(1));
+
+        var now = DateTimeOffset.UtcNow;
+        var hour = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, TimeSpan.Zero);
+        await SeedReadingAsync(tenant, deviceA, hour.AddMinutes(5), 42.5, seq: 3);
+        await SeedReadingAsync(tenant, deviceB, hour.AddMinutes(5), 99.0, seq: 4);
+
+        // 7 days → hourly: one point from the materialized hour, one from the raw tail
+        var result = await ReadAsync(tenant, assetA, "temperature", T0.AddDays(-3), now.AddHours(1));
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Equal("hourly", result.Value.Source);
+
+        var materialized = Assert.Single(result.Value.Points, p => p.T == T0);
+        Assert.Equal(5.0, materialized.Avg, 6);
+        Assert.Equal(1, materialized.N);
+
+        var tail = Assert.Single(result.Value.Points, p => p.T == hour);
+        Assert.Equal(42.5, tail.Avg, 6);
+        Assert.Equal(1, tail.N);
+    }
+
     // ---- facts 3 + 6 at the door: status codes over real HTTP ---------------
 
     [Fact]
