@@ -30,6 +30,34 @@ jobs:
       # Coverage gate (70% on module code, rising rule) joins here by P1 — 09 §2.
       # NetArchTest already runs inside `dotnet test` (RoomBoundaryTests).
 
+  deps:
+    runs-on: ubuntu-latest          # no database, no build — the scan reads the lockfile and the restore graph
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10 (ADR-002 pin)
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # P6 spec 05 / 09 §6: red on a Critical. The weekly run is dependency-scan.yml.
+      - name: Dependency CVE scan
+        run: bash scripts/deps-scan.sh --out out/deps-scan
+
+      - name: Upload scan report
+        if: always()                  # the report matters most on the failing run
+        uses: actions/upload-artifact@v4
+        with:
+          name: deps-scan-${{ github.run_id }}
+          path: out/deps-scan
+          retention-days: 30
+          if-no-files-found: warn
+
   web:
     runs-on: ubuntu-latest
     defaults:
