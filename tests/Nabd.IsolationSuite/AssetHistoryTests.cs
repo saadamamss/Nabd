@@ -309,7 +309,9 @@ public sealed class AssetHistoryTests : IClassFixture<PostgresFixture>, IDisposa
                          FROM pg_proc p,
                               aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
                         WHERE p.oid = 'assets.asset_history(uuid,uuid,text,timestamptz,timestamptz)'::regprocedure
-                          AND a.grantee = 0)
+                          AND a.grantee = 0),
+                   has_table_privilege('nabd_app', 'telemetry.readings_hourly_materialized', 'SELECT'),
+                   has_table_privilege('nabd_admin', 'telemetry.readings_hourly_materialized', 'SELECT')
             """, conn);
         await using var reader = await cmd.ExecuteReaderAsync();
         Assert.True(await reader.ReadAsync());
@@ -321,6 +323,8 @@ public sealed class AssetHistoryTests : IClassFixture<PostgresFixture>, IDisposa
         Assert.True(reader.GetBoolean(4));
         Assert.True(reader.GetBoolean(5), "the app calls the function, not the view");
         Assert.False(reader.GetBoolean(6), "PUBLIC must not execute the definer function");
+        Assert.False(reader.GetBoolean(7), "the materialized prefix is definer-only (0046)");
+        Assert.False(reader.GetBoolean(8), "the console lane stays on the cagg view");
     }
 
     // ---- fact 5: the arithmetic — weighted across devices, real edge counts --
