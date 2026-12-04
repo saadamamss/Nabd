@@ -24,7 +24,8 @@ using Xunit;
 //   * the grants that keep the app off the caggs while the console lane reads them;
 //   * the aggregate arithmetic (weighted across devices, real counts at the edges);
 //   * gaps are absent, archived assets stay readable, an empty range still reports
-//     its resolution (the REV 4 pin), and the door's status codes.
+//     its resolution (the REV 4 pin), and the door's status codes;
+//   * the unmaterialized tail is still read (materialized_only = false) — fact 10.
 //
 // Seeding: tenants through the REAL registration door; templates/channels/assets/
 // devices/readings through the owner lane (fixtures, the same class of act as the
@@ -171,6 +172,22 @@ public sealed class AssetHistoryTests : IClassFixture<PostgresFixture>, IDisposa
             """, conn);
         cmd.Parameters.AddWithValue("tenant", tenantId);
         cmd.Parameters.AddWithValue("device", deviceId);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>
+    /// P6 spec 03: a fact that seeds backdated rows through the cagg materializes its own window,
+    /// so it never depends on the policy's schedule (CI run 47206159888). One CALL per command:
+    /// refresh_continuous_aggregate is refused inside a transaction block, and Npgsql's autocommit
+    /// gives this single statement its own — two CALLs in one command would fail (P5 lesson).
+    /// </summary>
+    private async Task MaterializeHourlyAsync(DateTimeOffset from, DateTimeOffset to)
+    {
+        await using var conn = await pg.Owner.OpenConnectionAsync();
+        await using var cmd = new NpgsqlCommand(
+            "CALL refresh_continuous_aggregate('telemetry.readings_hourly', @from, @to)", conn);
+        cmd.Parameters.AddWithValue("from", from.UtcDateTime);
+        cmd.Parameters.AddWithValue("to", to.UtcDateTime);
         await cmd.ExecuteNonQueryAsync();
     }
 
@@ -321,6 +338,9 @@ public sealed class AssetHistoryTests : IClassFixture<PostgresFixture>, IDisposa
         await SeedReadingAsync(tenant, one, T0.AddMinutes(45), 6.0, seq: 2);
         await SeedReadingAsync(tenant, two, T0.AddMinutes(20), 9.0, seq: 3);
 
+        // the three rows sit in hour T0: materialize that window before reading through the cagg
+        await MaterializeHourlyAsync(T0, T0.AddHours(1));
+
         // 7 days → hourly; one bucket at 10:00 with all three readings
         var result = await ReadAsync(tenant, asset, "temperature", T0.AddDays(-3), T0.AddDays(3));
         Assert.True(result.IsSuccess, result.Error);
@@ -397,6 +417,9 @@ public sealed class AssetHistoryTests : IClassFixture<PostgresFixture>, IDisposa
         await SeedReadingAsync(tenant, device, T0, 5.0);
         await SeedReadingAsync(tenant, device, T0.AddHours(3), 7.0);
 
+        // the two rows sit in hours T0 and T0+3h: materialize those windows before reading
+        await MaterializeHourlyAsync(T0, T0.AddHours(4));
+
         // 7 days → hourly; two points, and none at 11:00/12:00
         var result = await ReadAsync(tenant, asset, "temperature", T0.AddDays(-1), T0.AddDays(6));
         Assert.True(result.IsSuccess, result.Error);
@@ -421,6 +444,30 @@ public sealed class AssetHistoryTests : IClassFixture<PostgresFixture>, IDisposa
         Assert.True(result.IsSuccess, result.Error);
         Assert.Single(result.Value.Points);
         Assert.Equal(6, result.Value.Points[0].Avg, 6);
+    }
+
+    // ---- fact 10: the unmaterialized tail is still read (materialized_only) --
+
+    [Fact]
+    public async Task the_current_hour_is_read_from_the_unmaterialized_tail()
+    {
+        var tenant = await TenantAsync("tail");
+        var asset = await AssetAsync(tenant, "live");
+        var device = await DeviceAsync(tenant, asset);
+
+        // bucket-aligned to now: the hourly policy's end_offset is 1 h (0029), so the
+        // current hour is never materialized and must come from the real-time tail.
+        var now = DateTimeOffset.UtcNow;
+        var hour = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, TimeSpan.Zero);
+        await SeedReadingAsync(tenant, device, hour.AddMinutes(5), 42.5, seq: 1);
+
+        var result = await ReadAsync(tenant, asset, "temperature", hour.AddDays(-1), hour.AddDays(6));
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Equal("hourly", result.Value.Source);
+
+        var point = Assert.Single(result.Value.Points, p => p.T == hour);
+        Assert.Equal(42.5, point.Avg, 6);
+        Assert.Equal(1, point.N);
     }
 
     // ---- facts 3 + 6 at the door: status codes over real HTTP ---------------
