@@ -309,7 +309,9 @@ public sealed class AssetHistoryTests : IClassFixture<PostgresFixture>, IDisposa
                          FROM pg_proc p,
                               aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
                         WHERE p.oid = 'assets.asset_history(uuid,uuid,text,timestamptz,timestamptz)'::regprocedure
-                          AND a.grantee = 0)
+                          AND a.grantee = 0),
+                   has_table_privilege('nabd_app', 'telemetry.readings_hourly_materialized', 'SELECT'),
+                   has_table_privilege('nabd_admin', 'telemetry.readings_hourly_materialized', 'SELECT')
             """, conn);
         await using var reader = await cmd.ExecuteReaderAsync();
         Assert.True(await reader.ReadAsync());
@@ -321,6 +323,8 @@ public sealed class AssetHistoryTests : IClassFixture<PostgresFixture>, IDisposa
         Assert.True(reader.GetBoolean(4));
         Assert.True(reader.GetBoolean(5), "the app calls the function, not the view");
         Assert.False(reader.GetBoolean(6), "PUBLIC must not execute the definer function");
+        Assert.False(reader.GetBoolean(7), "the materialized prefix is definer-only (0046)");
+        Assert.False(reader.GetBoolean(8), "the console lane stays on the cagg view");
     }
 
     // ---- fact 5: the arithmetic — weighted across devices, real edge counts --
@@ -468,6 +472,44 @@ public sealed class AssetHistoryTests : IClassFixture<PostgresFixture>, IDisposa
         var point = Assert.Single(result.Value.Points, p => p.T == hour);
         Assert.Equal(42.5, point.Avg, 6);
         Assert.Equal(1, point.N);
+    }
+
+    // ---- P6 spec 01 S3: materialized prefix + a device-scoped raw tail ------
+
+    [Fact]
+    public async Task an_hourly_read_unions_the_materialized_prefix_with_the_assets_own_tail()
+    {
+        var tenant = await TenantAsync("union");
+
+        // asset A is the read target; asset B is a second device in the SAME tenant
+        // writing the same channel in the current hour. Its tail rows must never
+        // reach A's read (the S3 bug was the tenant's whole tail being scanned).
+        var assetA = await AssetAsync(tenant, "read-a");
+        var deviceA = await DeviceAsync(tenant, assetA);
+        var assetB = await AssetAsync(tenant, "read-b");
+        var deviceB = await DeviceAsync(tenant, assetB);
+
+        await SeedReadingAsync(tenant, deviceA, T0.AddMinutes(5), 5.0, seq: 1);
+        await SeedReadingAsync(tenant, deviceB, T0.AddMinutes(5), 99.0, seq: 2);
+        await MaterializeHourlyAsync(T0, T0.AddHours(1));
+
+        var now = DateTimeOffset.UtcNow;
+        var hour = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, TimeSpan.Zero);
+        await SeedReadingAsync(tenant, deviceA, hour.AddMinutes(5), 42.5, seq: 3);
+        await SeedReadingAsync(tenant, deviceB, hour.AddMinutes(5), 99.0, seq: 4);
+
+        // 7 days → hourly: one point from the materialized hour, one from the raw tail
+        var result = await ReadAsync(tenant, assetA, "temperature", T0.AddDays(-3), now.AddHours(1));
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Equal("hourly", result.Value.Source);
+
+        var materialized = Assert.Single(result.Value.Points, p => p.T == T0);
+        Assert.Equal(5.0, materialized.Avg, 6);
+        Assert.Equal(1, materialized.N);
+
+        var tail = Assert.Single(result.Value.Points, p => p.T == hour);
+        Assert.Equal(42.5, tail.Avg, 6);
+        Assert.Equal(1, tail.N);
     }
 
     // ---- facts 3 + 6 at the door: status codes over real HTTP ---------------

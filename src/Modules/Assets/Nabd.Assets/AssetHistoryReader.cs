@@ -52,9 +52,17 @@ public sealed class AssetHistoryReader(AssetsDb db) : IAssetHistoryReader
             await tx.CommitAsync(ct);
             return answer ?? Result<AssetHistoryResult>.Failure(AssetErrors.AssetNotFound);
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The caller went away (request aborted). Let the pipeline recognize a
+            // cancellation; touching the connection again would only add noise.
+            throw;
+        }
         catch
         {
-            await tx.RollbackAsync(ct);
+            // Never let cleanup mask the real failure (P6 spec 01 S3 defect):
+            // a timed-out command used to surface as ObjectDisposedException: NpgsqlTransaction.
+            await AssetsDb.RollbackQuietlyAsync(tx);
             throw;
         }
         finally

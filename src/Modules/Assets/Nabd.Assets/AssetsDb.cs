@@ -50,6 +50,27 @@ public sealed class AssetsDb
     }
 
     /// <summary>
+    /// P6 spec 01: a read that is cancelled or times out can leave its transaction
+    /// unusable. A second exception from the rollback then masks the real failure —
+    /// during the 500 x 10 storm it surfaced as <c>ObjectDisposedException:
+    /// NpgsqlTransaction</c> and the history door answered 500 (44 of 243 failures,
+    /// <c>docs/gate/2026-12-04-p6-s1-s2-storm.log</c>). Cleanup must never become
+    /// the error: the caller rethrows the original.
+    /// </summary>
+    public static async Task RollbackQuietlyAsync(NpgsqlTransaction? tx)
+    {
+        if (tx is null) return;
+        try
+        {
+            await tx.RollbackAsync(CancellationToken.None);
+        }
+        catch
+        {
+            // The connection is already broken/disposed. Nothing to add.
+        }
+    }
+
+    /// <summary>
     // the lookup rides the 0014 SECURITY DEFINER function — the narrow audited exception.
     /// </summary>
     public async Task<NpgsqlConnection> OpenPreAuthConnectionAsync(CancellationToken ct = default)
