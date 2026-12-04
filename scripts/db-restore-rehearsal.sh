@@ -1,27 +1,31 @@
 #!/usr/bin/env bash
-# scripts/db-restore-rehearsal.sh — P6 spec 06 S2: restore a backup into a FRESH
-# cluster and prove the four properties (schema, roles/ownership, data, and the
-# manifest the backup declared).
+# scripts/db-restore-rehearsal.sh — P6 spec 06 S2/S3: restore a backup into a
+# FRESH cluster, prove the manifest, then (S3, --with-api) boot the ApiHost
+# against it and compare the real doors with the live host.
 #
 # Why a fresh container: restoring into the live one keeps the roles and the
 # Timescale catalog that a real rebuild has to recreate — it would hide exactly
 # the failures this rehearsal exists to find.
 #
-# usage: bash scripts/db-restore-rehearsal.sh [--dump FILE] [--keep]
-#        --dump   default: the newest backups/*.dump
-#        --keep   leave the container running (S3 boots the app against it)
-# env: from .env (NABD_APP_DB_*, NABD_ADMIN_DB_*) — never committed.
+# usage: bash scripts/db-restore-rehearsal.sh [--dump FILE] [--keep] [--with-api]
+#        --dump      default: the newest backups/*.dump
+#        --keep      leave the container running (teardown is printed)
+#        --with-api  after the smoke, boot a host on :5110 against the restored
+#                    DB and compare the status/history doors with the live :5109
+# env: from .env (NABD_APP_DB_*, NABD_ADMIN_DB_*, NABD_JWT_SECRET) — never committed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a; source .env; set +a
+export PATH="$HOME/.dotnet:$PATH"
 
-DUMP=""; KEEP=0
+DUMP=""; KEEP=0; WITH_API=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --dump)    DUMP=${2:?--dump needs a file}; shift 2 ;;
-    --dump=*)  DUMP=${1#--dump=}; shift ;;
-    --keep)    KEEP=1; shift ;;
-    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    --dump)     DUMP=${2:?--dump needs a file}; shift 2 ;;
+    --dump=*)   DUMP=${1#--dump=}; shift ;;
+    --keep)     KEEP=1; shift ;;
+    --with-api) WITH_API=1; shift ;;
+    -h|--help)  sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 64 ;;
   esac
 done
@@ -37,9 +41,16 @@ CT=nabd-restore
 VOL=nabd-restore-data
 IMAGE=timescale/timescaledb:2.17.2-pg16
 PORT=5433
+API_PORT=5110
+LIVE_URL=http://127.0.0.1:5109
+REST_URL=http://127.0.0.1:$API_PORT
+LIVE_LOG=spikes/load/api-s3-live.log
+REST_LOG=spikes/load/api-s3-restored.log
+TMP=$(mktemp -d)
 
 say() { printf '\n=== %s ===\n' "$*"; }
 mval() { grep -m1 "^$1=" "$MANIFEST" | cut -d= -f2-; }
+pid_on_port() { ss -lptnH "sport = :$1" 2>/dev/null | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2; }
 
 say "fresh cluster"
 docker rm -f "$CT" >/dev/null 2>&1 || true
@@ -129,6 +140,105 @@ for k in migrations_count migrations_last readings_count readings_hourly reading
          app_can_read_view app_can_read_assets owner_mismatches role_flags history_len_md5; do
   cmp_key "$k"
 done
+
+# ── S3: the application against the restored database ─────────────────────────
+LIVE_STARTED=0
+if [ "$WITH_API" = 1 ]; then
+  say "ApiHost against the restored DB on :$API_PORT (live host on :5109 for comparison)"
+  if ! curl -fsS "$LIVE_URL/health/live" >/dev/null 2>&1; then
+    setsid nohup dotnet run --project src/Hosts/Nabd.ApiHost --no-build > "$LIVE_LOG" 2>&1 &
+    LIVE_STARTED=1
+  fi
+  NABD_DB_HOST=127.0.0.1 NABD_DB_PORT="$PORT" ASPNETCORE_URLS="$REST_URL" ASPNETCORE_ENVIRONMENT=Development \
+    setsid nohup dotnet run --project src/Hosts/Nabd.ApiHost --no-build --no-launch-profile > "$REST_LOG" 2>&1 &
+
+  for u in "$REST_URL" "$LIVE_URL"; do
+    for i in $(seq 1 60); do
+      curl -fsS "$u/health/live" >/dev/null 2>&1 && break
+      [ "$i" = 60 ] && { echo "FAIL: ApiHost at $u did not start" >&2; tail -20 "$REST_LOG" "$LIVE_LOG" >&2; exit 3; }
+      sleep 1
+    done
+  done
+  # /health/ready is the recorded P0 stub: 200 on both proves the process started and
+  # nothing about the restored copy. Its body is printed verbatim for the record.
+  for u in "$REST_URL" "$LIVE_URL"; do
+    printf '%s /health/live=%s /health/ready=%s ready-body=%s\n' "$u" \
+      "$(curl -s -o /dev/null -w '%{http_code}' "$u/health/live")" \
+      "$(curl -s -o /dev/null -w '%{http_code}' "$u/health/ready")" \
+      "$(curl -s "$u/health/ready")"
+  done
+
+  FROM=$(mval history_from); TO=$(mval history_to)
+  TENANT=$(mval history_tenant); ASSET=$(mval history_asset)
+  # Same mint as scripts/read-storm.sh (HS256, sub/tid/roles/scope): needed for the
+  # exact asset count and a byte-level history comparison. The storm itself runs
+  # through read-storm.sh below, as the spec asks.
+  mint() {
+    python3 - "$NABD_JWT_SECRET" "$TENANT" <<'PY'
+import sys, json, time, hmac, hashlib, base64, uuid
+secret_hex, tenant = sys.argv[1:3]
+b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b'=').decode()
+head = b64(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
+now = int(time.time())
+body = b64(json.dumps({"sub": str(uuid.uuid4()), "tid": tenant, "roles": ["tenant_admin"],
+                       "scope": "tenant", "iss": "nabd-identity", "aud": "nabd-api",
+                       "iat": now, "exp": now + 1800}, separators=(",", ":")).encode())
+print(f"{head}.{body}." + b64(hmac.new(bytes.fromhex(secret_hex), f"{head}.{body}".encode(), hashlib.sha256).digest()))
+PY
+  }
+  run_door() { # url out door
+    if [ "$3" = "status" ]; then
+      NABD_STORM_TENANT=$TENANT API=$1 bash scripts/read-storm.sh --door=status --requests 20 --concurrency 5 > "$2" 2>&1 || true
+    else
+      NABD_STORM_TENANT=$TENANT NABD_STORM_FROM=$FROM NABD_STORM_TO=$TO API=$1 \
+        bash scripts/read-storm.sh "$ASSET" temperature 20 5 --door=history > "$2" 2>&1 || true
+    fi
+  }
+  for door in status history; do
+    run_door "$LIVE_URL" "$TMP/live-$door.txt" "$door"
+    run_door "$REST_URL" "$TMP/rest-$door.txt" "$door"
+    L=$(grep -o 'body [0-9]* B' "$TMP/live-$door.txt" | tail -1)
+    R=$(grep -o 'body [0-9]* B' "$TMP/rest-$door.txt" | tail -1)
+    LF=$(grep -o 'failures [0-9]*' "$TMP/live-$door.txt" | tail -1 | awk '{print $2}')
+    RF=$(grep -o 'failures [0-9]*' "$TMP/rest-$door.txt" | tail -1 | awk '{print $2}')
+    printf '%-8s live [%s] failures %s · restored [%s] failures %s\n' "$door" "$L" "$LF" "$R" "$RF"
+    if [ "$L" != "$R" ] || [ "$LF" != "0" ] || [ "$RF" != "0" ]; then
+      echo "FAIL: $door does not match (lengths must be equal, failures 0)" >&2
+      FAIL=1
+    fi
+  done
+
+  # Once per host: the status asset count the spec names, and a sha256 of the history
+  # body (length equality alone would hide reordered rows).
+  TOKEN=$(mint)
+  count_json() { python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$1" 2>/dev/null || echo "?"; }
+  for u in "$LIVE_URL" "$REST_URL"; do
+    tag=$([ "$u" = "$LIVE_URL" ] && echo live || echo rest)
+    code=$(curl -s -o "$TMP/$tag-status.json" -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "$u/api/v1/assets/status")
+    hcode=$(curl -s -o "$TMP/$tag-history.json" -w '%{http_code}' -H "Authorization: Bearer $TOKEN" \
+      "$u/api/v1/assets/$ASSET/history?channel=temperature&from=$FROM&to=$TO")
+    printf '%s status HTTP %s assets %s · history HTTP %s %s B sha256 %s\n' "$tag" "$code" \
+      "$(count_json "$TMP/$tag-status.json")" "$hcode" "$(wc -c < "$TMP/$tag-history.json")" \
+      "$(sha256sum "$TMP/$tag-history.json" | cut -d' ' -f1)"
+    if [ "$code" != "200" ] || [ "$hcode" != "200" ]; then
+      echo "FAIL: $tag door did not answer 200 (status $code, history $hcode)" >&2
+      FAIL=1
+    fi
+  done
+  L_ASSETS=$(count_json "$TMP/live-status.json"); R_ASSETS=$(count_json "$TMP/rest-status.json")
+  L_SHA=$(sha256sum "$TMP/live-history.json" | cut -d' ' -f1)
+  R_SHA=$(sha256sum "$TMP/rest-history.json" | cut -d' ' -f1)
+  [ "$L_ASSETS" = "$R_ASSETS" ] || { echo "FAIL: status asset count differs ($L_ASSETS vs $R_ASSETS)" >&2; FAIL=1; }
+  [ "$L_SHA" = "$R_SHA" ] || { echo "FAIL: history body sha256 differs" >&2; FAIL=1; }
+
+  REST_PID=$(pid_on_port "$API_PORT" || true)
+  [ -n "${REST_PID:-}" ] && kill "$REST_PID" 2>/dev/null || true
+  if [ "$LIVE_STARTED" = 1 ]; then
+    LIVE_PID=$(pid_on_port 5109 || true)
+    [ -n "${LIVE_PID:-}" ] && kill "$LIVE_PID" 2>/dev/null || true
+  fi
+  echo "stopped the ApiHost(s) started for this slice"
+fi
 
 END=$(date +%s)
 say "verdict"
