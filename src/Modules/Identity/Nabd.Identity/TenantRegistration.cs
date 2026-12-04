@@ -96,7 +96,7 @@ public sealed class TenantRegistration : ITenantRegistration
         }
         catch (PostgresException ex) when (ex.SqlState == "23505")
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             return Result<TenantRegistrationResult>.Failure(
                 (ex.ConstraintName ?? "").Contains("slug")
                     ? IdentityErrors.SlugTaken
@@ -104,7 +104,7 @@ public sealed class TenantRegistration : ITenantRegistration
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -147,7 +147,7 @@ public sealed class TenantRegistration : ITenantRegistration
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
