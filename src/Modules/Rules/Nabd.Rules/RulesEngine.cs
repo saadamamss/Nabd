@@ -213,7 +213,7 @@ public sealed class RulesEngine : IDisposable
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -299,7 +299,7 @@ public sealed class RulesEngine : IDisposable
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally

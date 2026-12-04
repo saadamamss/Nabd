@@ -82,7 +82,7 @@ public sealed class DeviceRules(RulesDb db) : IDeviceRules
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -149,7 +149,7 @@ public sealed class DeviceRules(RulesDb db) : IDeviceRules
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -250,13 +250,13 @@ public sealed class DeviceRules(RulesDb db) : IDeviceRules
         {
             // the DB's own laws fired (threshold shape / severity / unique):
             // the door answers 422, never a 500 (the CHECKs are the backstop).
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             return Result<RuleSnapshot>.Failure(
                 pg.SqlState == "23505" ? RuleErrors.DuplicateRule : RuleErrors.InvalidRule);
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -286,7 +286,7 @@ public sealed class DeviceRules(RulesDb db) : IDeviceRules
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
