@@ -1,0 +1,41 @@
+# P6 spec 05 — the weekly dependency CVE scan (plan/09 §6: "Dependency CVE scan | weekly |
+# no Critical open > 7 days"). Advisories are published against versions already on main, so the
+# PR job in ci.yml is structurally blind to them; this one re-scans the default branch on a clock.
+# Same script as CI — one implementation, one policy.
+name: dependency-scan
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'      # Mondays 06:00 UTC — the 7-day clock starts on a working day
+  workflow_dispatch:          # manual run before a release or after a disclosure
+
+permissions:
+  contents: read              # a scan needs nothing else: no write, no secret, no issue
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10 (ADR-002 pin)
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Dependency CVE scan (NuGet + npm)
+        run: bash scripts/deps-scan.sh --out out/deps-scan --fail-on critical
+
+      - name: Upload scan report
+        if: always()            # keep the report when the gate is red — that is when it is read
+        uses: actions/upload-artifact@v4
+        with:
+          name: deps-scan-weekly-${{ github.run_id }}
+          path: out/deps-scan
+          retention-days: 90
+          if-no-files-found: warn
