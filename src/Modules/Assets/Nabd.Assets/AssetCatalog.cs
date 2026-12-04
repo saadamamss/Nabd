@@ -54,7 +54,7 @@ public sealed class AssetCatalog(AssetsDb db) : IAssetCatalog
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -81,7 +81,7 @@ public sealed class AssetCatalog(AssetsDb db) : IAssetCatalog
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -119,7 +119,7 @@ public sealed class AssetCatalog(AssetsDb db) : IAssetCatalog
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -167,7 +167,7 @@ public sealed class AssetCatalog(AssetsDb db) : IAssetCatalog
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -198,7 +198,7 @@ public sealed class AssetCatalog(AssetsDb db) : IAssetCatalog
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
