@@ -33,6 +33,14 @@ services:
     restart: unless-stopped
     mem_limit: 1g            # bounded so it can never starve your laptop (lean-mode policy)
     shm_size: 128mb
+    # P6 spec 02: the ceiling is DECLARED here, not hidden in the volume's
+    # postgresql.conf. The image default is 100; this volume had drifted to 25,
+    # and a `down -v` silently returned it to 100 — a hidden input under every
+    # load number. Values mirror what the volume already ran (shared_buffers
+    # 32,768 × 8 kB = 256 MB), so this changes no behaviour, only provenance.
+    command: ["postgres", "-c", "max_connections=100",
+                         "-c", "superuser_reserved_connections=3",
+                         "-c", "shared_buffers=256MB"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}

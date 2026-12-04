@@ -24,8 +24,11 @@ public sealed class NotificationsDb
         var pass = Environment.GetEnvironmentVariable("NABD_APP_DB_PASSWORD")
                    ?? throw new InvalidOperationException("NABD_APP_DB_PASSWORD must be set (NFR-08).");
 
+        // P6 spec 02: the pool is capped — 8 rooms × NABD_DB_MAX_POOL must fit the
+        // max_connections=100 that docker-compose.dev.yml declares on postgres.
+        var maxPool = Environment.GetEnvironmentVariable("NABD_DB_MAX_POOL") ?? "10";
         _dataSource = new NpgsqlDataSourceBuilder(
-            $"Host={host};Port={port};Database={db};Username={user};Password={pass}").Build();
+            $"Host={host};Port={port};Database={db};Username={user};Password={pass};Maximum Pool Size={maxPool}").Build();
     }
 
     public async Task<(NpgsqlConnection Conn, NpgsqlTransaction Tx)> OpenTenantScopeAsync(
