@@ -7,12 +7,16 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using Nabd.Assets;
 using Nabd.Assets.Contracts;
 using Nabd.Identity;
 using Nabd.Identity.Contracts;
+using Nabd.SharedKernel;
 using Xunit;
 
 // P5 spec 04 (4a) — the history read path: honest buckets over raw + continuous
@@ -578,5 +582,56 @@ public sealed class AssetHistoryTests : IClassFixture<PostgresFixture>, IDisposa
         // anonymous → 401
         var anonymous = await GetAsync(asset.ToString(), Range(dayFrom, dayTo));
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+    }
+
+    // P6 spec 12 S2 — a server-side dependency timeout is a contract, not an untyped 500.
+    //
+    // Two layers, deliberately: DbRollbackTests drives a REAL pg_sleep timeout and proves the
+    // classifier accepts the driver's actual shape (measured: NpgsqlException -> TimeoutException);
+    // this fact proves the boundary turns that shape into 503 + server:timeout + Retry-After.
+    // The reader is replaced so the fact is deterministic — no 30 s command timeout in the suite.
+    [Fact]
+    public async Task a_server_side_timeout_answers_503_with_the_contract()
+    {
+        var (_, adminEmail) = await RegisterAsync("timeout");
+        var asset = Guid.NewGuid();   // the stub never reads it; the token and route are real
+
+        using var factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(b =>
+            {
+                b.UseEnvironment("Development");
+                b.ConfigureTestServices(services =>
+                {
+                    services.RemoveAll<IAssetHistoryReader>();
+                    services.AddSingleton<IAssetHistoryReader>(new TimingOutHistory());
+                });
+            });
+        using var client = factory.CreateClient();
+
+        var login = await client.PostAsJsonAsync("/api/v1/auth/login",
+            new { email = adminEmail, password = "CorrectHorse1" });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var token = JsonDocument.Parse(await login.Content.ReadAsStringAsync())
+            .RootElement.GetProperty("accessToken").GetString()!;
+
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            $"/api/v1/assets/{asset}/history?channel=temperature"
+            + "&from=2026-11-18T00:00:00Z&to=2026-11-19T00:00:00Z");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal(TimeSpan.FromSeconds(5), response.Headers.RetryAfter?.Delta);
+        Assert.Contains("\"server:timeout\"", await response.Content.ReadAsStringAsync());
+    }
+
+    /// <summary>The measured Npgsql shape, thrown where the real reader would throw it.</summary>
+    private sealed class TimingOutHistory : IAssetHistoryReader
+    {
+        public Task<Result<AssetHistoryResult>> ReadAsync(
+            CallerContext acting, Guid assetId, string? channel,
+            DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct = default) =>
+            Task.FromException<Result<AssetHistoryResult>>(
+                new NpgsqlException("simulated command timeout", new TimeoutException("simulated")));
     }
 }
