@@ -228,12 +228,12 @@ public sealed class UserManagement : IUserManagement, IPlatformUsers
         }
         catch (PostgresException ex) when (ex.SqlState == "23505")
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             return Result<UserSnapshot>.Failure(IdentityErrors.EmailTaken);
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -278,7 +278,7 @@ public sealed class UserManagement : IUserManagement, IPlatformUsers
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -349,7 +349,7 @@ public sealed class UserManagement : IUserManagement, IPlatformUsers
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -398,7 +398,7 @@ public sealed class UserManagement : IUserManagement, IPlatformUsers
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -452,7 +452,7 @@ public sealed class UserManagement : IUserManagement, IPlatformUsers
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally

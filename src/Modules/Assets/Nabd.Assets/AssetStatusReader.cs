@@ -45,7 +45,7 @@ public sealed class AssetStatusReader(AssetsDb db) : IAssetStatusReader
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -86,7 +86,7 @@ public sealed class AssetStatusReader(AssetsDb db) : IAssetStatusReader
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally

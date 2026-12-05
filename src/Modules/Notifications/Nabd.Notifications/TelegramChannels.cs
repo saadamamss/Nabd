@@ -62,7 +62,7 @@ public sealed class TelegramChannels(NotificationsDb db) : ITelegramChannels
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -87,7 +87,7 @@ public sealed class TelegramChannels(NotificationsDb db) : ITelegramChannels
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -131,7 +131,7 @@ public sealed class TelegramChannels(NotificationsDb db) : ITelegramChannels
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -170,7 +170,7 @@ public sealed class TelegramChannels(NotificationsDb db) : ITelegramChannels
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -210,7 +210,7 @@ public sealed class TelegramChannels(NotificationsDb db) : ITelegramChannels
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally

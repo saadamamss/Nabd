@@ -62,7 +62,7 @@ public sealed class AssetHistoryReader(AssetsDb db) : IAssetHistoryReader
         {
             // Never let cleanup mask the real failure (P6 spec 01 S3 defect):
             // a timed-out command used to surface as ObjectDisposedException: NpgsqlTransaction.
-            await AssetsDb.RollbackQuietlyAsync(tx);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally

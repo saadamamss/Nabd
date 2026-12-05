@@ -2,6 +2,7 @@ namespace Nabd.Identity;
 
 using Npgsql;
 using Nabd.Identity.Contracts;
+using Nabd.SharedKernel;
 
 /// <summary>
 /// The tenant's people, read through the Identity room's own door (P4 spec 08). Notifications
@@ -35,7 +36,7 @@ public sealed class UserDirectory(IdentityDb db) : IUserDirectory
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally

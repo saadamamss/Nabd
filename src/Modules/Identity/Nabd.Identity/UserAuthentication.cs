@@ -118,7 +118,7 @@ public sealed class UserAuthentication : IUserAuthentication
 
                 if (n != 1)
                 {
-                    await tx.RollbackAsync(ct);
+                    await DbCleanup.RollbackQuietlyAsync(tx);
                     await RevokeAllSessionsAsync(row.Value.UserId, ct);
 
                     return Result<LoginResult>.Failure(IdentityErrors.InvalidCredentials);
@@ -128,7 +128,7 @@ public sealed class UserAuthentication : IUserAuthentication
             }
             catch
             {
-                await tx.RollbackAsync(ct);
+                await DbCleanup.RollbackQuietlyAsync(tx);
                 throw;
             }
             finally
@@ -174,7 +174,7 @@ public sealed class UserAuthentication : IUserAuthentication
             await private_tx.CommitAsync(ct);
             return Result<Unit>.Success(Unit.Value);
         }
-        catch { await private_tx.RollbackAsync(ct); throw; }
+        catch { await DbCleanup.RollbackQuietlyAsync(private_tx); throw; }
         finally { await private_conn.DisposeAsync(); }
     }
 
@@ -239,7 +239,7 @@ public sealed class UserAuthentication : IUserAuthentication
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -270,7 +270,7 @@ public sealed class UserAuthentication : IUserAuthentication
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -333,7 +333,7 @@ public sealed class UserAuthentication : IUserAuthentication
             await tTx.CommitAsync(ct);
 
         } catch {
-            await tTx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tTx);
             throw;
          } finally
             {
@@ -417,7 +417,7 @@ public sealed class UserAuthentication : IUserAuthentication
                 var consumed = await consume.ExecuteNonQueryAsync(ct);
                 if(consumed != 1)
                 {
-                    await tTx.RollbackAsync(ct);
+                    await DbCleanup.RollbackQuietlyAsync(tTx);
                     return Result<Unit>.Failure(IdentityErrors.ResetTokenDead);
                 }
             }
@@ -436,7 +436,7 @@ public sealed class UserAuthentication : IUserAuthentication
         }
         catch (System.Exception)
         {
-            await tTx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tTx);
             throw;
         }
         finally
@@ -458,7 +458,7 @@ public sealed class UserAuthentication : IUserAuthentication
             await cmd.ExecuteNonQueryAsync(ct);
             await tx.CommitAsync(ct);
         }
-        catch { await tx.RollbackAsync(ct); throw; }
+        catch { await DbCleanup.RollbackQuietlyAsync(tx); throw; }
         finally { await conn.DisposeAsync(); }
     }
 
@@ -606,7 +606,7 @@ public sealed class UserAuthentication : IUserAuthentication
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally

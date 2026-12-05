@@ -2,6 +2,7 @@ namespace Nabd.Notifications;
 
 using Npgsql;
 using Nabd.Notifications.Contracts;
+using Nabd.SharedKernel;
 
 /// <summary>
 /// The ONE home of the send evidence (P4 spec 09 extracted it from the email sender so
@@ -40,7 +41,7 @@ public sealed class NotificationLog(NotificationsDb db)
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;                          // the caller's outer catch logs it — never silent
         }
         finally

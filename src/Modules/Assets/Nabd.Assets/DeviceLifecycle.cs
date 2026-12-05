@@ -109,7 +109,7 @@ public sealed class DeviceLifecycle(AssetsDb db, DeviceTokenHasher hasher) : IDe
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -142,7 +142,7 @@ public sealed class DeviceLifecycle(AssetsDb db, DeviceTokenHasher hasher) : IDe
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -191,7 +191,7 @@ public sealed class DeviceLifecycle(AssetsDb db, DeviceTokenHasher hasher) : IDe
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
@@ -230,7 +230,7 @@ public sealed class DeviceLifecycle(AssetsDb db, DeviceTokenHasher hasher) : IDe
         }
         catch
         {
-            await tx.RollbackAsync(ct);
+            await DbCleanup.RollbackQuietlyAsync(tx);
             throw;
         }
         finally
