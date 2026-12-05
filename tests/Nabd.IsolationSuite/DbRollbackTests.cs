@@ -2,6 +2,7 @@ namespace Nabd.IsolationSuite;
 
 using Npgsql;
 using Nabd.Assets;
+using Nabd.ApiHost.Errors;
 using Nabd.SharedKernel;
 using Xunit;
 
@@ -100,5 +101,68 @@ public sealed class DbRollbackTests : IClassFixture<PostgresFixture>
         {
             await conn.DisposeAsync();
         }
+    }
+
+    // P6 spec 12 S2 — measure the *real* Npgsql timeout shape before classifying it.
+    // The assertion is "the classifier accepts what the driver actually throws", not a
+    // hard-coded driver type: Npgsql 10 wraps the timeout today, a future version may not.
+    [Fact]
+    public async Task a_real_command_timeout_is_classified_as_an_upstream_timeout()
+    {
+        var surfaced = await RunTimedOutCommandAsync();
+
+        Assert.True(UpstreamTimeouts.IsUpstreamTimeout(surfaced, default),
+            $"the real timeout was not classified: {Describe(surfaced)}");
+    }
+
+    [Fact]
+    public void a_wrapped_timeout_is_an_upstream_timeout() =>
+        Assert.True(UpstreamTimeouts.IsUpstreamTimeout(
+            new InvalidOperationException("outer", new TimeoutException("inner")), default));
+
+    [Fact]
+    public void a_plain_failure_is_not_an_upstream_timeout() =>
+        Assert.False(UpstreamTimeouts.IsUpstreamTimeout(new InvalidOperationException("boom"), default));
+
+    [Fact]
+    public void a_caller_cancellation_is_not_an_upstream_timeout()
+    {
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+
+        Assert.False(UpstreamTimeouts.IsUpstreamTimeout(new TimeoutException("late"), cancelled.Token));
+    }
+
+    private async Task<Exception> RunTimedOutCommandAsync()
+    {
+        var (conn, tx) = await pg.Assets.OpenTenantScopeAsync(Guid.NewGuid());
+        try
+        {
+            await using var cmd = new NpgsqlCommand("select pg_sleep(2)", conn, tx);
+            cmd.CommandTimeout = 1;
+            try
+            {
+                await cmd.ExecuteScalarAsync();
+            }
+            catch (Exception ex)
+            {
+                await DbCleanup.RollbackQuietlyAsync(tx);
+                return ex;
+            }
+
+            throw new InvalidOperationException("the command did not time out — pg_sleep was not reached");
+        }
+        finally
+        {
+            await conn.DisposeAsync();
+        }
+    }
+
+    private static string Describe(Exception ex)
+    {
+        var parts = new List<string>();
+        for (var e = ex; e is not null; e = e.InnerException)
+            parts.Add($"{e.GetType().FullName} (SqlState: {(e as PostgresException)?.SqlState ?? "-"})");
+        return string.Join(" -> ", parts);
     }
 }

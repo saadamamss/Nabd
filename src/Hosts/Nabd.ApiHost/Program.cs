@@ -5,6 +5,7 @@ using Nabd.Identity;
 using Nabd.Identity.Contracts;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Nabd.ApiHost.Auth;
+using Nabd.ApiHost.Errors;
 using Nabd.Admin.Contracts;
 using Nabd.Admin;
 using Microsoft.AspNetCore.Authorization;
@@ -140,6 +141,11 @@ app.MapControllers();
 app.MapHub<DashboardHub>("/hubs/dashboard");
 app.UseAuthentication();
 app.UseAuthorization();
+
+// P6 spec 12 S2: a dependency timeout (the history read under load) answers 503 +
+// `server:timeout` + Retry-After instead of an untyped 500. Everything else keeps the
+// default path — a real bug is still a 500, never disguised as a slow dependency.
+app.UseMiddleware<TimeoutMiddleware>();
 
 // Health doors are PRE-auth by design (liveness/readiness probes are unauthenticated
 // infrastructure calls). FallbackPolicy deny-by-default would 401 them — exempt here.
