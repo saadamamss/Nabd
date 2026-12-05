@@ -25,6 +25,9 @@ public sealed class ProcessingWorker(
     DeviceStatusTracker tracker,
     TelemetryStoreDb telemetryDb,
     IEventBus bus,
+    ReconcileCounters reconcile,
+    RejectionCounters counters,
+    FlushCounters flushCounters,
     ILogger<ProcessingWorker> logger,
     ILoggerFactory loggerFactory) : BackgroundService
 {
@@ -49,8 +52,8 @@ public sealed class ProcessingWorker(
 
         // P4 spec 02: ONE reconcile ledger shared by the buffer (delivered),
         // the rejection counters (rejected) and the flush counters (stored) —
-        // the watchdog reads it on its own cadence.
-        var reconcile = new ReconcileCounters();
+        // the watchdog reads it on its own cadence. P6 spec 09 S3: the three
+        // counters arrive from DI (the metrics snapshot reads the same instances).
 
         logger.LogInformation(
             "ProcessingHost up — P4 spec 01 (sharded) + spec 02 (reconcile guard): {Shards} connection(s) × RM {ReceiveMaximum} (aggregate {Aggregate}), flush trigger {FlushSize}, reconcile tick 60 s.",
@@ -59,8 +62,6 @@ public sealed class ProcessingWorker(
         var buffer = new FlushBuffer(flush.FlushSize, reconcile);
 
         var rawRejects = new RawRejectsStore(telemetryDb);
-        var counters = new RejectionCounters(reconcile);
-        var flushCounters = new FlushCounters(reconcile);
         var pump = new FlushPump(
             buffer, flush, edges, pipeline, store, rawRejects, tracker, counters, flushCounters,
             reconcile,

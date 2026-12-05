@@ -6,6 +6,7 @@ using Nabd.Alerting;
 using Nabd.Alerting.Contracts;
 using Nabd.Identity;
 using Nabd.Identity.Contracts;
+using Nabd.Ingestion;
 using Nabd.Notifications;
 using Nabd.Notifications.Contracts;
 using Nabd.Rules;
@@ -32,6 +33,14 @@ public static class P4Vertical
         services.TryAddSingleton<DeviceStatusTracker>();
         services.TryAddSingleton<IDeviceStatusTracker>(sp => sp.GetRequiredService<DeviceStatusTracker>());
         services.TryAddSingleton<IEventBus, InProcessEventBus>();
+
+        // P6 spec 09 S3: ONE reconcile ledger shared by the buffer (delivered), the
+        // rejection counters (rejected) and the flush counters (stored). They live in
+        // DI so the worker and the metrics snapshot read the SAME instances — the
+        // snapshot can never drift from what the pipeline actually did.
+        services.TryAddSingleton<ReconcileCounters>();
+        services.TryAddSingleton(sp => new RejectionCounters(sp.GetRequiredService<ReconcileCounters>()));
+        services.TryAddSingleton(sp => new FlushCounters(sp.GetRequiredService<ReconcileCounters>()));
 
         services.AddHostedService<DeviceStatusFlushWorker>();
 
