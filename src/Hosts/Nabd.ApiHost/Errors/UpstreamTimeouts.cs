@@ -1,6 +1,7 @@
 namespace Nabd.ApiHost.Errors;
 
 using System.Globalization;
+using Nabd.ApiHost.Observability;
 
 /// <summary>
 /// P6 spec 12 S2 — a server-side dependency timeout is a predictable outcome, not an
@@ -34,7 +35,7 @@ public static class UpstreamTimeouts
 /// The boundary rule: one 503 + a machine code + a retry hint for any dependency timeout,
 /// and the untouched default for everything else (a real bug stays a 500 / the dev page).
 /// </summary>
-public sealed class TimeoutMiddleware(RequestDelegate next)
+public sealed class TimeoutMiddleware(RequestDelegate next, HttpMetrics metrics)
 {
     public async Task InvokeAsync(HttpContext context)
     {
@@ -45,6 +46,9 @@ public sealed class TimeoutMiddleware(RequestDelegate next)
         catch (Exception ex) when (UpstreamTimeouts.IsUpstreamTimeout(ex, context.RequestAborted))
         {
             if (context.Response.HasStarted) throw;
+
+            // P6 spec 09 S2: the only place that knows a timeout became a 503.
+            metrics.RecordTimeout();
 
             context.Response.Clear();
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;

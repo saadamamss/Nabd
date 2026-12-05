@@ -6,6 +6,7 @@ using Nabd.Identity.Contracts;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Nabd.ApiHost.Auth;
 using Nabd.ApiHost.Errors;
+using Nabd.ApiHost.Observability;
 using Nabd.Admin.Contracts;
 using Nabd.Admin;
 using Microsoft.AspNetCore.Authorization;
@@ -23,6 +24,7 @@ using Nabd.Realtime.Contracts;
 using Nabd.ApiHost.Realtime;
 using Nabd.Feedback;
 using Nabd.Feedback.Contracts;
+using Nabd.SharedKernel;
 
 _ = Nabd.Identity.EnumerationArmor.BurnHash;
 
@@ -123,7 +125,9 @@ builder.Services.AddSingleton<FeedbackDb>();
 builder.Services.AddSingleton<IFeedback, FeedbackService>();
 // Health endpoints (ADR-010; 08 §6): liveness = process up.
 // Readiness expands in P1+ to probe DB, queue and broker session (08 §6 readiness list).
+// P6 spec 09 S2: the in-process metrics registry behind the scrape door.
 builder.Services.AddHealthChecks();
+builder.Services.AddSingleton<HttpMetrics>();
 
 var app = builder.Build();
 
@@ -139,6 +143,10 @@ app.MapControllers();
 // P5 spec 03: /hubs/dashboard — [Authorize] on the hub; the token rides ?access_token=
 // on this path only (JwtWall's OnMessageReceived).
 app.MapHub<DashboardHub>("/hubs/dashboard");
+
+// P6 spec 09 S2: count every handled request (except the scrape and the probes) before
+// authentication, so a 401/403 is counted too; the scrape is the Prometheus text format.
+app.UseMiddleware<RequestMetricsMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -163,6 +171,13 @@ app.MapGet("/health/ready", (RejectionCounters counters) => Results.Json(new
     version = "0.1.0-p0",
     rejected = counters.Snapshot(),
 })).AllowAnonymous();
+
+// P6 spec 09 S2: the scrape door. Anonymous like the health probes (a scraper has no
+// user); the loopback deployment is the boundary. RequestMetricsMiddleware excludes this
+// path, so a scrape can never feed its own counter.
+app.MapGet("/metrics", (HttpMetrics metrics, RejectionCounters rejections) =>
+        Results.Text(metrics.Render(rejections), PrometheusText.ContentType))
+    .AllowAnonymous();
 
 app.Run();
 
