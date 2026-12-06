@@ -234,7 +234,8 @@
     "platform": "Platform",
     "platformUsers": "Platform users",
     "platformAdmins": "Platform admins",
-    "platformSettings": "Platform settings"
+    "platformSettings": "Platform settings",
+    "howItWorks": "How it works"
   },
   "dashboard": {
     "title": "Live status",
@@ -579,5 +580,27 @@
     "displayNameRequired": "Enter your name.",
     "emailRequired": "Enter your email address.",
     "passwordTooShort": "Use at least 8 characters."
+  },
+  "guide": {
+    "title": "How Nabd works",
+    "lede": "From an empty workspace to a working monitor, in three steps.",
+    "signIn": "Sign in",
+    "cta": "Start free",
+    "concept": {
+      "title": "The idea",
+      "lede": "Nabd watches what you keep cold. You tell it what normal looks like; it tells you when something isn't.",
+      "monitor": {
+        "title": "Add what you monitor",
+        "body": "Create an asset — the cold room, fridge or tank you care about — then add the device that reports from it. A template fills in the usual measurements and safe limits, so you don't start from a blank page."
+      },
+      "thresholds": {
+        "title": "Set the limits that matter",
+        "body": "Every reading is compared with a limit. Choose the safe range, and how long a reading may stay outside it before you are told. A door open for a moment is not an alert; a failing compressor is."
+      },
+      "visibility": {
+        "title": "See everything in one place",
+        "body": "The overview shows how every asset is doing right now. History shows the last hour, day, week or month. Alerts keep the record of what went wrong, and when."
+      }
+    }
   }
 }

@@ -1,0 +1,103 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideTestTransloco } from '../../testing/test-transloco';
+import { DICTIONARIES } from '../../testing/test-dictionaries';
+import { routes } from '../../app.routes';
+import { Shell } from '../../layout/shell/shell';
+import { HowItWorksPage } from './how-it-works';
+
+function configure(): void {
+  TestBed.configureTestingModule({
+    imports: [HowItWorksPage],
+    providers: [provideRouter([]), ...provideTestTransloco()],
+  });
+}
+
+async function render(): Promise<ComponentFixture<HowItWorksPage>> {
+  const fixture = TestBed.createComponent(HowItWorksPage);
+  await fixture.whenStable();
+  fixture.detectChanges();
+  return fixture;
+}
+
+function host(fixture: ComponentFixture<HowItWorksPage>): HTMLElement {
+  return fixture.nativeElement as HTMLElement;
+}
+
+function text(fixture: ComponentFixture<HowItWorksPage>): string {
+  return host(fixture).textContent ?? '';
+}
+
+/** Flatten a dictionary subtree to `key → sentence`, so parity is a set fact. */
+function flatten(value: unknown, prefix = ''): Record<string, string> {
+  if (value !== null && typeof value === 'object') {
+    return Object.entries(value as Record<string, unknown>).reduce<Record<string, string>>(
+      (all, [key, child]) =>
+        Object.assign(all, flatten(child, prefix.length === 0 ? key : `${prefix}.${key}`)),
+      {},
+    );
+  }
+  return { [prefix]: String(value) };
+}
+
+describe('HowItWorksPage', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    document.documentElement.removeAttribute('dir');
+    document.documentElement.removeAttribute('lang');
+  });
+
+  it('S2.1 is an anonymous top-level page, never a child of the authenticated shell', () => {
+    const route = routes.find((candidate) => candidate.path === 'how-it-works');
+
+    expect(route?.component).toBe(HowItWorksPage);
+    expect(route?.canActivate).toBeUndefined();
+
+    const shell = routes.find((candidate) => candidate.component === Shell);
+    expect(shell?.children?.some((child) => child.path === 'how-it-works')).toBe(false);
+  });
+
+  it('S2.2 renders the three concept steps in the order a workspace meets them', async () => {
+    configure();
+    const fixture = await render();
+
+    const headings = Array.from(host(fixture).querySelectorAll('.step h3')).map((item) =>
+      item.textContent?.trim(),
+    );
+
+    expect(headings).toEqual([
+      'Add what you monitor',
+      'Set the limits that matter',
+      'See everything in one place',
+    ]);
+    expect(text(fixture)).toContain('How Nabd works');
+  });
+
+  it('S2.3 has one h1 and the language switch mirrors the whole page', async () => {
+    configure();
+    const fixture = await render();
+
+    expect(host(fixture).querySelectorAll('h1').length).toBe(1);
+
+    (host(fixture).querySelector('.locale-toggle') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(document.documentElement.getAttribute('lang')).toBe('ar');
+    expect(document.documentElement.getAttribute('dir')).toBe('rtl');
+    expect(text(fixture)).toContain('كيف يعمل نبض');
+  });
+
+  it('S2.4 the guide copy names no developer tool in either language, and both have every key', () => {
+    const en = flatten(DICTIONARIES.en['guide']);
+    const ar = flatten(DICTIONARIES.ar['guide']);
+
+    expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());
+
+    // The simulator is internal: no customer sentence may mention it or its wire.
+    const forbidden = /\b(dotnet|mqtt|broker|payload|repo|sdk|cli|simulator)\b|tenant id|محاكي/i;
+    for (const sentence of [...Object.values(en), ...Object.values(ar)]) {
+      expect(sentence, `forbidden developer term in: ${sentence}`).not.toMatch(forbidden);
+    }
+  });
+});

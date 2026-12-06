@@ -4,6 +4,7 @@ import { platformGuard } from './core/auth/platform.guard';
 import { Shell } from './layout/shell/shell';
 import { LoginPage } from './pages/login/login';
 import { SignupPage } from './pages/signup/signup';
+import { HowItWorksPage } from './pages/how-it-works/how-it-works';
 import { ForgotPasswordPage } from './pages/forgot-password/forgot-password';
 import { ResetPasswordPage } from './pages/reset-password/reset-password';
 import { AccountPage } from './pages/settings/account';
@@ -30,6 +31,9 @@ export const routes: Routes = [
   // P7 spec 01: the landing's CTA. Anonymous, no guard, no shell — the first
   // screen a stranger sees must not depend on a session they do not have.
   { path: 'signup', component: SignupPage },
+  // P7 spec 03 (REV 3): the customer guide. Public like signup — a visitor must
+  // be able to read the product before owning an account.
+  { path: 'how-it-works', component: HowItWorksPage },
   {
     path: '',
     component: Shell,
