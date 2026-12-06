@@ -174,4 +174,17 @@ describe('LoginPage', () => {
     expect(link).not.toBeNull();
     expect(link?.textContent).toContain('Forgot your password?');
   });
+
+  it('S1.8b offers a stranger the way in: a link to the signup door', async () => {
+    configure();
+    http = TestBed.inject(HttpTestingController);
+
+    const fixture = TestBed.createComponent(LoginPage);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a[href="/signup"]');
+    expect(link).not.toBeNull();
+    expect(link?.textContent).toContain('Create a workspace');
+  });
 });

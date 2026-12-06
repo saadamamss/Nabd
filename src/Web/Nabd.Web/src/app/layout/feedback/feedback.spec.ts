@@ -215,8 +215,8 @@ describe('Feedback placement', () => {
 
     // Every anonymous door must stay outside the shell (a staff session has no tenant
     // for it). spec 09b collapsed the staff login into the one `/login`, so the pin is
-    // back to its pre-09b membership.
-    expect(outside).toEqual(['login', 'forgot-password', 'reset-password/:token']);
+    // back to its pre-09b membership; P7 spec 01 adds the public signup door.
+    expect(outside).toEqual(['login', 'forgot-password', 'reset-password/:token', 'signup']);
   });
 
   it('the shell renders the floating control', async () => {
