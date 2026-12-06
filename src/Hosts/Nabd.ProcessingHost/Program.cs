@@ -1,6 +1,7 @@
 using Nabd.Alerting;
 using Nabd.Notifications;
 using Nabd.ProcessingHost;
+using Nabd.ProcessingHost.Observability;
 using Nabd.Rules;
 using Nabd.TelemetryStore;
 using Nabd.TelemetryStore.Contracts;
@@ -31,6 +32,12 @@ builder.Services.AddSingleton<TelegramNotificationSender>();
 builder.Services.AddSingleton<TelegramNotifier>();
 builder.Services.AddHostedService<TelegramDispatchWorker>();
 builder.Services.AddHostedService<TelegramBotWorker>();
+
+// P6 spec 09 S3: the loopback scrape door. It reads the counters the pipeline
+// already writes and never mutates them; NABD_METRICS_URL stays loopback by
+// default, and no public port or container is opened.
+builder.Services.AddSingleton<PipelineMetrics>();
+builder.Services.AddHostedService<MetricsListener>();
 
 var host = builder.Build();
 
