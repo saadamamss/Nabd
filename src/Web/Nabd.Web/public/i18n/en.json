@@ -603,6 +603,53 @@
         "body": "The overview shows how every asset is doing right now. History shows the last hour, day, week or month. Alerts keep the record of what went wrong, and when."
       }
     },
+    "walkthrough": {
+      "title": "Step by step",
+      "lede": "What to click, and what should appear.",
+      "signup": "New here? Start with a workspace — we don't send a verification email, so you can sign in immediately.",
+      "asset": {
+        "title": "Add your asset",
+        "body": "Open Assets and choose Add asset. Name the cold room, pick the template that fits it — the cold-room template already carries its usual limits — then choose Create asset.",
+        "alt": "The Add asset form with a template chosen",
+        "caption": "Assets → Add asset"
+      },
+      "device": {
+        "title": "Add a device",
+        "body": "Open the asset's Devices and choose Add device. Name it, then choose Create device. The asset now has a sensor that reports to it.",
+        "alt": "The Add device form inside an asset",
+        "caption": "Assets → Devices → Add device"
+      },
+      "token": {
+        "title": "Keep the token",
+        "body": "The token appears once, in the Copy this token now dialog. Copy it and store it safely: if you lose it, issue a new one — the old one stops working immediately.",
+        "alt": "The dialog that shows a device token once",
+        "caption": "The token dialog"
+      },
+      "rule": {
+        "title": "Set the limit",
+        "body": "Open the device's Rules. The template already created a temperature rule — open it and set the range you need, and how many seconds a reading may stay outside it. Use Cooldown (minutes) to set how soon the same problem can alert again.",
+        "alt": "The rules page with a temperature rule",
+        "caption": "Devices → Rules"
+      },
+      "reading": {
+        "title": "Watch the first reading",
+        "body": "Open Overview. As soon as the device reports, its card shows the latest reading and when it arrived. A Healthy state means the reading is inside its limits.",
+        "alt": "The overview with an asset card and a live reading",
+        "caption": "Overview"
+      },
+      "alert": {
+        "title": "Open the alert",
+        "body": "When a reading stays outside its range for the duration you set, Alerts shows an open alert with the reading, the time and the rule that fired. Acknowledge it when someone is on it, and resolve it when the problem is fixed.",
+        "alt": "The alert list with one open alert",
+        "caption": "Alerts"
+      },
+      "history": {
+        "title": "Read the history",
+        "body": "Open the asset's History to see every reading over the last hour, 24 hours, 7 days or 30 days — or a custom range. The chart keeps the gap where a device went silent.",
+        "alt": "The history chart over 24 hours",
+        "caption": "Assets → History"
+      }
+    },
     "faq": {
       "title": "Frequently asked questions",
       "lede": "Short answers about what Nabd does today.",

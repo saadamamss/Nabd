@@ -194,6 +194,66 @@
   line-height: 1.6;
 }
 
+.walkthrough-signup {
+  margin: 0 0 1.75rem;
+  font-weight: 500;
+}
+
+.walkthrough-list {
+  display: grid;
+  gap: clamp(1.75rem, 3vw, 2.75rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.walkthrough-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.walkthrough-copy h3 {
+  margin: 0.85rem 0 0.5rem;
+  font-size: clamp(1.15rem, 2vw, 1.35rem);
+}
+
+.walkthrough-copy p {
+  margin: 0;
+  color: var(--app-text-muted);
+  line-height: 1.65;
+}
+
+.shot {
+  margin: 0;
+}
+
+.shot img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-lg);
+  background: var(--app-surface);
+  box-shadow: var(--app-shadow-md);
+}
+
+.shot figcaption {
+  margin-block-start: 0.5rem;
+  color: var(--app-text-muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+@media (min-width: 900px) {
+  .walkthrough-step {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: clamp(1.5rem, 4vw, 3rem);
+    align-items: center;
+  }
+}
+
 .faq-list {
   display: grid;
   gap: 0.6rem;

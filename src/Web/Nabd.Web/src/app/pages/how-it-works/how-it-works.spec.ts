@@ -1,10 +1,12 @@
+import { readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTestTransloco } from '../../testing/test-transloco';
 import { DICTIONARIES } from '../../testing/test-dictionaries';
 import { routes } from '../../app.routes';
 import { Shell } from '../../layout/shell/shell';
-import { HowItWorksPage } from './how-it-works';
+import { HowItWorksPage, WALKTHROUGH } from './how-it-works';
 
 function configure(): void {
   TestBed.configureTestingModule({
@@ -86,6 +88,37 @@ describe('HowItWorksPage', () => {
     expect(document.documentElement.getAttribute('lang')).toBe('ar');
     expect(document.documentElement.getAttribute('dir')).toBe('rtl');
     expect(text(fixture)).toContain('كيف يعمل نبض');
+  });
+
+  it('S4.1 ships all seven screenshot files, each a PNG under the size ceiling', () => {
+    expect(WALKTHROUGH.length).toBe(7);
+
+    for (const step of WALKTHROUGH) {
+      const file = join(process.cwd(), 'public', 'guide', step.image);
+      const bytes = readFileSync(file);
+
+      expect(bytes.subarray(1, 4).toString('ascii'), `${step.image} is not a PNG`).toBe('PNG');
+      expect(statSync(file).size, `${step.image} is over 250 KB`).toBeLessThanOrEqual(250 * 1024);
+    }
+  });
+
+  it('S4.2 draws every step with a picture, alt text and a caption', async () => {
+    configure();
+    const fixture = await render();
+
+    const steps = Array.from(host(fixture).querySelectorAll('.walkthrough-step'));
+    expect(steps.length).toBe(7);
+
+    for (const step of steps) {
+      const image = step.querySelector('img') as HTMLImageElement;
+      const caption = step.querySelector('figcaption')?.textContent?.trim() ?? '';
+
+      expect(image.getAttribute('src')).toMatch(/^\/guide\/\d\d-[a-z-]+\.png$/);
+      expect(image.getAttribute('alt')?.trim().length).toBeGreaterThan(0);
+      expect(image.getAttribute('width')).toBe('1440');
+      expect(image.getAttribute('height')).toBe('900');
+      expect(caption.length).toBeGreaterThan(0);
+    }
   });
 
   it('S3.1 answers twelve real questions, each with a sentence in both languages', async () => {

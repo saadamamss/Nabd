@@ -68,6 +68,37 @@
       </ol>
     </section>
 
+    <section class="walkthrough" aria-labelledby="walkthrough-title">
+      <div class="section-head">
+        <h2 id="walkthrough-title">{{ 'guide.walkthrough.title' | transloco }}</h2>
+        <p class="section-lede">{{ 'guide.walkthrough.lede' | transloco }}</p>
+        <p class="walkthrough-signup">{{ 'guide.walkthrough.signup' | transloco }}</p>
+      </div>
+
+      <ol class="walkthrough-list">
+        @for (step of walkthrough; track step.key; let i = $index) {
+          <li class="walkthrough-step">
+            <div class="walkthrough-copy">
+              <span class="step-number" aria-hidden="true">{{ i + 1 }}</span>
+              <h3>{{ ('guide.walkthrough.' + step.key + '.title') | transloco }}</h3>
+              <p>{{ ('guide.walkthrough.' + step.key + '.body') | transloco }}</p>
+            </div>
+
+            <figure class="shot">
+              <img
+                [src]="'/guide/' + step.image"
+                [attr.alt]="('guide.walkthrough.' + step.key + '.alt') | transloco"
+                width="1440"
+                height="900"
+                loading="lazy"
+              />
+              <figcaption>{{ ('guide.walkthrough.' + step.key + '.caption') | transloco }}</figcaption>
+            </figure>
+          </li>
+        }
+      </ol>
+    </section>
+
     <section class="faq" aria-labelledby="faq-title">
       <div class="section-head">
         <h2 id="faq-title">{{ 'guide.faq.title' | transloco }}</h2>

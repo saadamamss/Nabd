@@ -4,6 +4,21 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LocaleService } from '../../core/i18n/locale.service';
 
 /**
+ * The seven walkthrough steps, in the order a new workspace meets them. Each
+ * image is the manifest file named in the spec; the copy names the shipped
+ * button labels, never a developer term.
+ */
+export const WALKTHROUGH = [
+  { key: 'asset', image: '02-add-asset.png' },
+  { key: 'device', image: '03-add-device.png' },
+  { key: 'token', image: '04-token.png' },
+  { key: 'rule', image: '05-rule.png' },
+  { key: 'reading', image: '01-overview.png' },
+  { key: 'alert', image: '06-alert.png' },
+  { key: 'history', image: '07-history.png' },
+] as const;
+
+/**
  * P7 spec 03 (REV 3): the customer guide at `/how-it-works`.
  *
  * Anonymous and shell-less, like `/login` and `/signup`: a visitor must be able
@@ -22,6 +37,9 @@ export class HowItWorksPage {
 
   /** The concept's three steps, in the order a new workspace meets them. */
   readonly steps = ['monitor', 'thresholds', 'visibility'] as const;
+
+  /** The UI walkthrough: each step carries one real screenshot. */
+  readonly walkthrough = WALKTHROUGH;
 
   /** Real questions the shipped screens raise, answered without a roadmap. */
   readonly faqs = [
