@@ -1,0 +1,31 @@
+// The same front-door chrome as /login: one design for both anonymous doors.
+@use '../auth-chrome';
+
+.hint {
+  color: var(--app-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.alt {
+  margin-block-start: 1rem;
+  font-size: 0.875rem;
+}
+
+.alt a {
+  color: var(--app-brand);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.alt a:hover {
+  text-decoration: underline;
+}
+
+// The panel's top row exists for the mobile brand; on a wide screen the absence
+// of a language toggle would leave an empty row and an unbalanced gap.
+@media (width > 62rem) {
+  .panel-top {
+    display: none;
+  }
+}

@@ -189,6 +189,7 @@
     "signOut": "Sign out",
     "signedOut": "You are signed out.",
     "forgot": "Forgot your password?",
+    "createWorkspace": "Create a workspace",
     "forgotTitle": "Reset your password",
     "forgotSubtitle": "Enter the email on your account and we will send a link to set a new password.",
     "forgotSend": "Send the link",
@@ -560,5 +561,23 @@
       "saved": "Password changed. Sign in again with the new one.",
       "language": "Language"
     }
+  },
+  "signup": {
+    "title": "Create your workspace",
+    "subtitle": "Set up your first workspace in a minute.",
+    "workspace": "Workspace name",
+    "yourName": "Your name",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least 8 characters.",
+    "create": "Create workspace",
+    "creating": "Creating…",
+    "haveAccount": "Already have an account? Sign in",
+    "noVerification": "We don't send a verification email — you can sign in right away.",
+    "workspaceReady": "Your workspace is ready. Sign in to continue.",
+    "nameRequired": "Enter a workspace name.",
+    "displayNameRequired": "Enter your name.",
+    "emailRequired": "Enter your email address.",
+    "passwordTooShort": "Use at least 8 characters."
   }
 }

@@ -3,6 +3,7 @@ import { authGuard } from './core/auth/auth.guard';
 import { platformGuard } from './core/auth/platform.guard';
 import { Shell } from './layout/shell/shell';
 import { LoginPage } from './pages/login/login';
+import { SignupPage } from './pages/signup/signup';
 import { ForgotPasswordPage } from './pages/forgot-password/forgot-password';
 import { ResetPasswordPage } from './pages/reset-password/reset-password';
 import { AccountPage } from './pages/settings/account';
@@ -26,6 +27,9 @@ export const routes: Routes = [
   { path: 'forgot-password', component: ForgotPasswordPage },
   // The mailed link's landing page; the token is a path segment (A1).
   { path: 'reset-password/:token', component: ResetPasswordPage },
+  // P7 spec 01: the landing's CTA. Anonymous, no guard, no shell — the first
+  // screen a stranger sees must not depend on a session they do not have.
+  { path: 'signup', component: SignupPage },
   {
     path: '',
     component: Shell,
