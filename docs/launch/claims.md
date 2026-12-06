@@ -4,8 +4,9 @@
 
 This is the single ledger for anything Nabd says in public — the landing page (spec 02 S2), the
 one-pager (S3), and the legal pages (spec 04). A sentence may not appear on a public surface unless its
-`data-claim` id has a row here. The copy test in `src/Web/Nabd.Web/src/app/landing-copy.spec.ts` refuses an
-id that is not in this file; the legal copy test does the same for `l-*` ids.
+`data-claim` id has a **publishable** row here (`evidence` or `draft-ar`; never `pending` or `retired`). The
+copy tests in `src/Web/Nabd.Web/src/app/{landing-copy,one-pager-copy}.spec.ts` refuse an id that is not in
+this file or whose row is not publishable; the legal copy test does the same for `l-*` ids.
 
 ## How to read a row
 
@@ -16,10 +17,12 @@ id that is not in this file; the legal copy test does the same for `l-*` ids.
 | **claim (AR)** | the same sentence in Arabic — **an agent draft until the owner edits it** (RULES §2.7), never published while the row says `draft-ar` |
 | **evidence** | the file, test, measurement or ruling that is true **today** — with a pointer precise enough to re-check |
 | **last true** | the date that evidence was last checked or refreshed |
-| **status** | `evidence` = publishable as written; `draft-ar` = EN + evidence exist, the AR cell is still the agent's draft and must not be published; `pending` = evidence does not exist yet — the sentence must not be written anywhere public |
+| **status** | `evidence` = publishable as written; `draft-ar` = EN + evidence exist, the AR cell is still the agent's draft and must not be published; `pending` = evidence does not exist yet — the sentence must not be written anywhere public; `retired` = canceled by the owner and kept for history, never used on a public surface |
 
 A row marked `draft-ar` on 2026-12-06 becomes `evidence` when the owner replaces the AR cell with his own
-text. A row marked `pending` becomes `draft-ar` only when its evidence lands and someone re-checks it.
+text. A row marked `pending` becomes `draft-ar` only when its evidence lands and someone re-checks it. A row
+marked `retired` is canceled: it stays in the table so the decision is traceable, but no page, sheet or legal
+document may use its id or sentence again. `c-simulator` is the first retired row (2026-12-06).
 
 ## Rules this ledger enforces
 
@@ -39,7 +42,7 @@ text. A row marked `pending` becomes `draft-ar` only when its evidence lands and
 | `c-threshold` | Nabd checks each reading against the limits you set and alerts you when one crosses. | يراقب نبض كل قراءة مقابل الحدود التي تضبطها، وينبّهك عند التجاوز. | `tests/Nabd.IsolationSuite/AlertLifecycleTests.cs` — `a_crossing_opens_exactly_one_alert_with_the_observed_value`, `a_restore_auto_resolves_the_open_alert`, `a_crossing_inside_the_cooldown_is_suppressed_but_logged` (suite 474/474). Acceptance #2 (`phases/P4/12-gate-verdict.md:16`): alert visible **153 ms** after the firing reading in-process, **+0.474 s** through the real door (`docs/perf/2026-11-22-p4-warmup-demo.md:33`), 1 alert / 1 email, dedup held. | 2026-12-06 (suite); 2026-11-22 (latency) | `draft-ar` |
 | `c-offline` | If a device stops reporting past its window, one alert is raised, and it resolves when the device returns. | إذا توقّف جهاز عن الإرسال بعد نافذته، يصلك تنبيه واحد، ويُغلق عند عودته. | `tests/Nabd.IsolationSuite/OfflineWatchdogTests.cs` — `a_dead_device_fires_exactly_once_after_its_window`, `the_return_auto_resolves_with_the_true_gap`, `a_revoked_device_is_never_reported_offline` (suite 474/474). Acceptance #3 (`phases/P4/12-gate-verdict.md:16`): offline after **60.9 s** on a 60 s window, true gap **1.02 min**, 0 duplicates. | 2026-12-06 (suite); 2026-11-22 (timing) | `draft-ar` |
 | `c-history` | Readings and alerts are kept, so you can look back at what happened to an asset. | تُحفظ القراءات والتنبيهات لتعود وترى ما حدث لأصلك. | `tests/Nabd.IsolationSuite/AssetHistoryTests.cs` — `source_selection_switches_at_the_documented_boundaries`, `a_full_raw_day_is_fifty_eight_second_buckets_and_never_more_than_the_cap`, `a_two_device_bucket_is_the_weighted_mean_and_edges_keep_their_real_count` (suite 474/474); `db/migrations/0029__history_aggregates.sql`; the `/assets/:id/history` page. | 2026-12-06 | `draft-ar` |
-| `c-simulator` | A simulator device sends readings like a real one, so you can try the whole loop without hardware. | جهاز محاكٍ يرسل قراءات كجهاز حقيقي، لتجربة الحلقة كاملة دون أجهزة. | `src/Tools/Nabd.Simulator` (the tool) and `tests/Nabd.IsolationSuite/SimulatorToolTests.cs` — 6 facts, including `payload_matches_the_wire_contract_byte_for_byte`; the G5 walk used an ingested reading from the same door (`docs/gate/2026-12-03-g5-onboarding.md`, step 7). | 2026-12-06 | `draft-ar` |
+| `c-simulator` | A simulator device sends readings like a real one, so you can try the whole loop without hardware. | جهاز محاكٍ يرسل قراءات كجهاز حقيقي، لتجربة الحلقة كاملة دون أجهزة. | `src/Tools/Nabd.Simulator` (the tool) and `tests/Nabd.IsolationSuite/SimulatorToolTests.cs` — 6 facts, including `payload_matches_the_wire_contract_byte_for_byte`; the G5 walk used an ingested reading from the same door (`docs/gate/2026-12-03-g5-onboarding.md`, step 7). **Retired 2026-12-06 by the owner's ruling:** the simulator is canceled as a customer surface and stays internal/dev-only; this sentence must not appear on any public surface. | 2026-12-06 | `retired` |
 | `c-generic` | The model is not cold-chain-specific: a template carries the sensor channels, and any asset can be modelled. | النموذج ليس خاصًا بالتبريد: القالب يحمل قنوات الاستشعار، وأي أصل يمكن نمذجته. | `assets.asset_type_templates` + `assets.channel_definitions` are data, not code (`db/migrations/0002__assets.sql:4`), each channel with its own `unit` and `data_type`; `src/Modules/Assets/Nabd.Assets/TemplateCatalog.cs` reads whatever rows are alive; the G5 walk created a `fridge` asset from the catalog (`docs/gate/2026-12-03-g5-onboarding.md`, steps 3–4); acceptance #9. **Limit:** a new template is a data row plus an admin/deploy step — there is no tenant-facing template editor, so the page must not imply self-serve templates. | 2026-12-06 | `draft-ar` |
 | `c-price` | Pricing on request — tell us the assets you run and we will send the Starter terms in writing. | السعر عند الطلب: أخبرنا بعدد الأصول التي تشغّلها، ونرسل لك شروط Starter كتابةً. | The owner's ruling, 2026-12-06 (spec 02 D5, `phases/P7/NOTES.md` decision 3): no figure is published. The internal anchor — Starter **$25/month + $4 per asset**, assets 1–10, introductory (`plan/01 §5.2`) — is **not** page copy, and no EGP list is implied. The price lives in this row only; terms reference it, they do not restate it. | 2026-12-06 | `draft-ar` |
 | `c-isolation` | Each workspace's data is isolated in the database, and that isolation is tested automatically. | بيانات كل مساحة معزولة في قاعدة البيانات، والعزل مُختبر آليًا. | NFR-06 (`plan/02:122`): no tenant can read or write another's data through any API path. `Nabd.IsolationSuite` **474/474** (2026-12-06) and the architecture wall **20/20**; `RouteWallTests.cs`, `AuthorizationMatrixTests.cs`, and `AlertLifecycleTests.the_wall_refuses_every_cross_tenant_reach`; RLS is the two-lock design in the migrations. | 2026-12-06 | `draft-ar` |
@@ -50,10 +53,10 @@ text. A row marked `pending` becomes `draft-ar` only when its evidence lands and
 
 > Pricing on request — tell us the assets you run and we will send the Starter terms in writing.
 
-The page carries that sentence and a contact link (spec 04's `[EMAIL]` placeholder, until the owner supplies
-the real address). No monthly figure, per-asset rate, currency, "starting at", strike-through or "contact us
-for a quote" variant. The footnote is part of the claim; the S2 copy test refuses `c-price` if the ledger row
-lacks it.
+The page and the one-pager carry that sentence; the contact link waits for spec 04's `[EMAIL]` placeholder,
+until the owner supplies the real address. No monthly figure, per-asset rate, currency, "starting at",
+strike-through or "contact us for a quote" variant. The footnote is part of the claim; the copy tests refuse
+`c-price` if the ledger row lacks it.
 
 ## Deliberately not claimed
 
@@ -63,6 +66,8 @@ lacks it.
   is not a promise. NFR-01's 2,000.2 rows/s (2026-11-28) and the 153 ms alert stay here.
 - **Customer counts, logos, "trusted by", case studies.** There are none.
 - **"AI", "real-time", "zero downtime", "unlimited".** Forbidden words, not claims to be softened.
+- **The simulator as a customer feature.** `c-simulator` is retired (2026-12-06); the tool stays internal and
+  no page, sheet or legal document may mention it.
 - **Templates as a self-serve feature.** See `c-generic`'s limit.
 
 ## Not in this ledger yet (by design)

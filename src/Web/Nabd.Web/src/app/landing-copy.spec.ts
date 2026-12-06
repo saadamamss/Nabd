@@ -39,6 +39,7 @@ function textOf(source: string): string {
 interface LedgerRow {
   en: string;
   ar: string;
+  status: string;
 }
 
 const rows = new Map<string, LedgerRow>();
@@ -46,7 +47,11 @@ for (const line of ledger.split('\n')) {
   if (!line.startsWith('| `')) continue;
   const cells = line.split('|').map((cell) => normalize(cell));
   const id = cells[1].replaceAll('`', '');
-  rows.set(id, { en: cells[2], ar: cells[3] });
+  rows.set(id, {
+    en: cells[2],
+    ar: cells[3],
+    status: cells[6].replaceAll('`', ''),
+  });
 }
 
 function copyKeys(block: string): string[] {
@@ -83,10 +88,14 @@ describe('landing page copy', () => {
     }
   });
 
-  it('never writes a claim whose evidence does not exist yet', () => {
+  it('never writes a pending or retired claim', () => {
     for (const lang of LANGS) {
-      const ids = claimElements(blockOf(lang)).map((element) => element.id);
-      expect(ids, 'c-data is pending until spec 04 builds the process').not.toContain('c-data');
+      for (const { id } of claimElements(blockOf(lang))) {
+        const status = rows.get(id)?.status;
+        expect(status, `${id} must have a ledger row`).toBeDefined();
+        expect(status, `${id} is pending until its evidence lands`).not.toBe('pending');
+        expect(status, `${id} was retired`).not.toBe('retired');
+      }
     }
   });
 
