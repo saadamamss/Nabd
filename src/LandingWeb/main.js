@@ -7,6 +7,7 @@
   var PRODUCT_URL = 'http://localhost:4200';
   var STORE_KEY = 'nabd-landing-lang';
   var blocks = Array.prototype.slice.call(document.querySelectorAll('[data-lang]'));
+  var description = document.querySelector('meta[name="description"]');
 
   function readSaved() {
     try {
@@ -24,21 +25,38 @@
     }
   }
 
-  function apply(lang) {
+  function activeBlock(lang) {
+    return blocks.filter(function (block) {
+      return block.getAttribute('data-lang') === lang;
+    })[0];
+  }
+
+  function apply(lang, focusToggle) {
     var chosen = lang === 'en' ? 'en' : 'ar';
+
     blocks.forEach(function (block) {
       block.hidden = block.getAttribute('data-lang') !== chosen;
     });
+
     document.documentElement.lang = chosen;
     document.documentElement.dir = chosen === 'ar' ? 'rtl' : 'ltr';
 
-    var active = blocks.filter(function (block) {
-      return block.getAttribute('data-lang') === chosen;
-    })[0];
-    if (active && active.getAttribute('data-title')) {
-      document.title = active.getAttribute('data-title');
+    var active = activeBlock(chosen);
+    if (active) {
+      if (active.getAttribute('data-title')) {
+        document.title = active.getAttribute('data-title');
+      }
+      if (description && active.getAttribute('data-description')) {
+        description.setAttribute('content', active.getAttribute('data-description'));
+      }
+      if (focusToggle) {
+        var toggle = active.querySelector('[data-lang-toggle]');
+        if (toggle) toggle.focus();
+      }
     }
+
     save(chosen);
+    document.documentElement.setAttribute('data-ready', '');
   }
 
   blocks.forEach(function (block) {
@@ -46,7 +64,7 @@
     var buttons = block.querySelectorAll('[data-lang-toggle]');
     Array.prototype.forEach.call(buttons, function (button) {
       button.addEventListener('click', function () {
-        apply(lang === 'ar' ? 'en' : 'ar');
+        apply(lang === 'ar' ? 'en' : 'ar', true);
       });
     });
   });
@@ -59,5 +77,5 @@
     }
   });
 
-  apply(readSaved() || 'ar');
+  apply(readSaved() || 'ar', false);
 })();

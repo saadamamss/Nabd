@@ -2,16 +2,16 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * The landing page is buildless static HTML at the repository root. These facts read the real files, so a
+ * The landing page is buildless static HTML in `src/LandingWeb`. These facts read the real files, so a
  * sentence cannot reach the page without a `docs/launch/claims.md` row, and neither language can drift.
  */
 
 const REPO = join(process.cwd(), '..', '..', '..');
-const LANDING = join(REPO, 'landing');
+const LANDING = join(REPO, 'src', 'LandingWeb');
 
 const html = readFileSync(join(LANDING, 'index.html'), 'utf8');
-const css = readFileSync(join(LANDING, 'landing.css'), 'utf8');
-const js = readFileSync(join(LANDING, 'landing.js'), 'utf8');
+const css = readFileSync(join(LANDING, 'styles.css'), 'utf8');
+const js = readFileSync(join(LANDING, 'main.js'), 'utf8');
 const ledger = readFileSync(join(REPO, 'docs', 'launch', 'claims.md'), 'utf8');
 
 const LANGS = ['ar', 'en'] as const;
@@ -127,6 +127,23 @@ describe('landing page copy', () => {
     for (const lang of LANGS) {
       const headings = blockOf(lang).match(/<h1\b/g) ?? [];
       expect(headings.length, `h1 in ${lang}`).toBe(1);
+    }
+  });
+
+  it('keeps the two language blocks in the same structure', () => {
+    const patterns = [
+      /<section\b/g,
+      /<article\b/g,
+      /<h2\b/g,
+      /<h3\b/g,
+      /data-claim="/g,
+      /data-product-link/g,
+      /class="mock"/g,
+    ];
+
+    for (const pattern of patterns) {
+      const count = (lang: Lang) => blockOf(lang).match(pattern)?.length ?? 0;
+      expect(count('en'), `structure drifted: ${String(pattern)}`).toBe(count('ar'));
     }
   });
 

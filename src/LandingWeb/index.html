@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>نبض — اعرف قبل أن يتعطّل.</title>
+    <meta
+      name="description"
+      content="يراقب نبض كل قراءة مقابل الحدود التي تضبطها، وينبّهك عند التجاوز."
+    />
+    <meta name="theme-color" content="#050d1c" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2322d3ee'/%3E%3Cpath d='M3 12h4l2.5-6 4 12 2.5-6H21' fill='none' stroke='%23050d1c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="main.js" defer></script>
+  </head>
+  <body>
+    <!-- lang:ar -->
+    <div
+      class="page"
+      data-lang="ar"
+      lang="ar"
+      dir="rtl"
+      data-title="نبض — اعرف قبل أن يتعطّل."
+      data-description="يراقب نبض كل قراءة مقابل الحدود التي تضبطها، وينبّهك عند التجاوز."
+    >
+      <main>
+        <div class="masthead" id="ar-top">
+          <header class="site-head wrap">
+            <a class="brand" href="#ar-top" aria-label="نبض">
+              <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12h4l2.4-6 4.2 12L16 12h5" />
+                </svg>
+              </span>
+              <span class="brand-name" data-copy="brand">نبض</span>
+            </a>
+
+            <nav class="site-nav" aria-label="التنقل">
+              <a href="#ar-how" data-copy="nav.how">كيف يعمل</a>
+              <a href="#ar-pricing" data-copy="nav.pricing">السعر</a>
+            </nav>
+
+            <div class="head-actions">
+              <button
+                class="lang-toggle"
+                type="button"
+                data-lang-toggle
+                data-copy="toggle"
+                aria-label="Switch to English"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M3 12h18" />
+                  <path d="M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18z" />
+                </svg>
+                <span>English</span>
+              </button>
+              <a class="head-signin" data-product-link href="/login" data-copy="nav.signin">تسجيل الدخول</a>
+            </div>
+          </header>
+
+          <section class="hero wrap">
+            <div class="hero-copy">
+              <p class="eyebrow" data-copy="hero.badge">
+                <span class="eyebrow-dot" aria-hidden="true"></span>
+                مصمّم لسلاسل التبريد
+              </p>
+              <h1 data-copy="hero.title">اعرف قبل أن يتعطّل.</h1>
+              <p class="hero-lead" data-copy="hero.promise" data-claim="c-threshold">
+                يراقب نبض كل قراءة مقابل الحدود التي تضبطها، وينبّهك عند التجاوز.
+              </p>
+              <div class="hero-actions">
+                <a class="btn btn-primary" data-cta data-product-link href="/signup?lang=ar" data-copy="hero.cta">
+                  ابدأ مجانًا
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 12h13" />
+                    <path d="M12 6l6 6-6 6" />
+                  </svg>
+                </a>
+                <a class="link-quiet" href="#ar-how" data-copy="hero.secondary">كيف يعمل</a>
+              </div>
+            </div>
+
+            <div class="hero-visual" aria-hidden="true">
+              <div class="mock">
+                <div class="mock-top">
+                  <span class="mock-brand">
+                    <span class="mock-pulse" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12h4l2.4-6 4.2 12L16 12h5" />
+                      </svg>
+                    </span>
+                    نبض
+                  </span>
+                  <span class="mock-tabs">
+                    <span class="is-on">نظرة عامة</span>
+                    <span>التنبيهات</span>
+                  </span>
+                  <span class="mock-live"><span class="live-dot"></span>مباشر</span>
+                </div>
+
+                <div class="mock-body">
+                  <div class="mock-kpis">
+                    <div class="kpi">
+                      <span class="kpi-label">الحرارة</span>
+                      <span class="kpi-value"><bdi class="num" dir="ltr">−18.4&nbsp;<span class="kpi-unit">°C</span></bdi></span>
+                      <span class="kpi-meta is-ok">داخل الحد</span>
+                    </div>
+                    <div class="kpi">
+                      <span class="kpi-label">الأجهزة</span>
+                      <span class="kpi-value">3<span class="kpi-unit">متصل</span></span>
+                      <span class="kpi-meta">آخر قراءة قبل دقيقتين</span>
+                    </div>
+                  </div>
+
+                  <div class="mock-chart">
+                    <svg viewBox="0 0 420 130" preserveAspectRatio="none">
+                      <defs>
+                        <linearGradient id="ar-fill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0" stop-color="#22d3ee" stop-opacity="0.28" />
+                          <stop offset="1" stop-color="#22d3ee" stop-opacity="0" />
+                        </linearGradient>
+                      </defs>
+                      <g stroke="rgba(148,180,220,0.12)" stroke-width="1">
+                        <line x1="0" y1="30" x2="420" y2="30" />
+                        <line x1="0" y1="66" x2="420" y2="66" />
+                        <line x1="0" y1="102" x2="420" y2="102" />
+                      </g>
+                      <line
+                        x1="0"
+                        y1="34"
+                        x2="420"
+                        y2="34"
+                        stroke="#f59e0b"
+                        stroke-width="1.2"
+                        stroke-dasharray="5 6"
+                        opacity="0.55"
+                      />
+                      <path
+                        d="M0 96 L40 92 L80 98 L120 78 L160 84 L200 66 L240 74 L280 52 L320 60 L360 47 L400 53 L420 45 L420 130 L0 130 Z"
+                        fill="url(#ar-fill)"
+                      />
+                      <path
+                        d="M0 96 L40 92 L80 98 L120 78 L160 84 L200 66 L240 74 L280 52 L320 60 L360 47 L400 53 L420 45"
+                        fill="none"
+                        stroke="#22d3ee"
+                        stroke-width="2.4"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                      <circle cx="420" cy="45" r="4" fill="#22d3ee" />
+                    </svg>
+                    <span class="chart-tag">الحد <bdi dir="ltr">−15°</bdi></span>
+                  </div>
+
+                  <div class="mock-rows">
+                    <div class="mock-row">
+                      <span class="row-dot is-ok"></span>
+                      <span>غرفة التبريد 1</span>
+                      <span class="row-val num">−18.2 °C</span>
+                    </div>
+                    <div class="mock-row">
+                      <span class="row-dot is-ok"></span>
+                      <span>غرفة التبريد 2</span>
+                      <span class="row-val num">−17.9 °C</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mock-alert">
+                <span class="alert-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+                  </svg>
+                </span>
+                <span class="alert-copy">
+                  <strong>جهاز صامت</strong>
+                  <span>غرفة التبريد 2 · منذ 6 دقائق</span>
+                </span>
+                <span class="alert-chip">تنبيه</span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section class="band band-light" id="ar-features">
+          <div class="wrap">
+            <div class="section-head">
+              <h2 data-copy="features.title">ماذا يفعل</h2>
+            </div>
+
+            <div class="feature-grid">
+              <article class="feature">
+                <span class="feature-icon icon-amber" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 3l18 18" />
+                    <path d="M18 8a6 6 0 0 0-9.3-5" />
+                    <path d="M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h12" />
+                    <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" />
+                  </svg>
+                </span>
+                <h3 data-copy="features.offline.title">تنبيهات الجهاز الصامت</h3>
+                <p data-copy="features.offline.body" data-claim="c-offline">
+                  إذا توقّف جهاز عن الإرسال بعد نافذته، يصلك تنبيه واحد، ويُغلق عند عودته.
+                </p>
+              </article>
+
+              <article class="feature">
+                <span class="feature-icon icon-blue" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 3-6.7" />
+                    <path d="M3 3v6h6" />
+                    <path d="M12 7v5l3 2" />
+                  </svg>
+                </span>
+                <h3 data-copy="features.history.title">السجل</h3>
+                <p data-copy="features.history.body" data-claim="c-history">
+                  تُحفظ القراءات والتنبيهات لتعود وترى ما حدث لأصلك.
+                </p>
+              </article>
+
+              <article class="feature">
+                <span class="feature-icon icon-teal" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    <path d="M9 12l2 2 4-4" />
+                  </svg>
+                </span>
+                <h3 data-copy="features.isolation.title">مساحة معزولة</h3>
+                <p data-copy="features.isolation.body" data-claim="c-isolation">
+                  بيانات كل مساحة معزولة في قاعدة البيانات، والعزل مُختبر آليًا.
+                </p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="band band-soft" id="ar-how">
+          <div class="wrap">
+            <div class="section-head">
+              <h2 data-copy="how.title">كيف يعمل</h2>
+            </div>
+
+            <ol class="steps">
+              <li class="step">
+                <h3 data-copy="how.step1.title">أنشئ مساحة العمل</h3>
+                <p data-copy="how.step1.body">ابدأ ببريدك الإلكتروني.</p>
+              </li>
+              <li class="step">
+                <h3 data-copy="how.step2.title">أضف أصلًا</h3>
+                <p data-copy="how.step2.body">سمِّ ما تراقبه، واختر ما يقيسه.</p>
+              </li>
+              <li class="step">
+                <h3 data-copy="how.step3.title">أضف جهازًا</h3>
+                <p data-copy="how.step3.body">أضف الجهاز في التطبيق، ونربطه معك خلال التجربة.</p>
+              </li>
+              <li class="step">
+                <h3 data-copy="how.step4.title">استلم التنبيه</h3>
+                <p data-copy="how.step4.body">يصل التنبيه داخل التطبيق.</p>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="band band-light" id="ar-model">
+          <div class="wrap split">
+            <div class="split-copy">
+              <h2 data-copy="model.title">لأي أصل</h2>
+              <p class="split-lead" data-copy="model.lead">التبريد أولًا.</p>
+              <p class="split-body" data-copy="model.body" data-claim="c-generic">
+                النموذج ليس خاصًا بالتبريد: القالب يحمل قنوات الاستشعار، وأي أصل يمكن نمذجته.
+              </p>
+            </div>
+
+            <div class="split-visual" aria-hidden="true">
+              <div class="spec">
+                <div class="spec-head">
+                  <span class="spec-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 2l9 5-9 5-9-5 9-5z" />
+                      <path d="M3 12l9 5 9-5" />
+                      <path d="M3 17l9 5 9-5" />
+                    </svg>
+                  </span>
+                  <span class="spec-name">
+                    <strong>غرفة التبريد</strong>
+                    <span>قالب: fridge</span>
+                  </span>
+                  <span class="spec-chip">قالب</span>
+                </div>
+
+                <div class="spec-row">
+                  <span class="spec-num">قناة 1</span>
+                  <strong>الحرارة</strong>
+                  <span class="spec-unit"><bdi>°C</bdi></span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-num">قناة 2</span>
+                  <strong>الباب</strong>
+                  <span class="spec-unit">مفتوح / مغلق</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-num">قناة 3</span>
+                  <strong>الطاقة</strong>
+                  <span class="spec-unit">تشغيل / إيقاف</span>
+                </div>
+
+                <div class="spec-foot">
+                  <span class="row-dot is-ok"></span>
+                  <span>3 قنوات</span>
+                  <span class="spec-foot-note">قابلة للتوسيع بقالب</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="band band-dark" id="ar-language">
+          <div class="wrap lang-wrap">
+            <h2 data-copy="lang.title">العربية والإنجليزية</h2>
+            <p class="lang-copy" data-copy="lang.body" data-claim="c-arabic">
+              العربية والإنجليزية، من اليمين إلى اليسار ومن اليسار إلى اليمين، كلتاهما أصلية.
+            </p>
+            <div class="lang-switch" aria-hidden="true">
+              <span class="is-on">العربية</span>
+              <span>English</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="band band-light" id="ar-pricing">
+          <div class="wrap">
+            <div class="price-card">
+              <span class="price-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20.6 13.4L11 3.8 3.8 11l9.6 9.6a2 2 0 0 0 2.8 0l4.4-4.4a2 2 0 0 0 0-2.8z" />
+                  <circle cx="7.5" cy="7.5" r="1.2" fill="currentColor" stroke="none" />
+                </svg>
+              </span>
+              <h2 data-copy="price.title">السعر</h2>
+              <p class="price-copy" data-copy="price.body" data-claim="c-price">
+                السعر عند الطلب: أخبرنا بعدد الأصول التي تشغّلها، ونرسل لك شروط Starter كتابةً.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-foot">
+        <div class="wrap foot-inner">
+          <span class="foot-brand">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12h4l2.4-6 4.2 12L16 12h5" />
+              </svg>
+            </span>
+            <span>نبض</span>
+          </span>
+          <span class="foot-meta">
+            <a data-product-link href="/login" data-copy="footer.signin">تسجيل الدخول</a>
+            <span data-copy="footer.copy">© 2026 نبض</span>
+          </span>
+        </div>
+      </footer>
+    </div>
+    <!-- /lang:ar -->
+
+    <!-- lang:en -->
+    <div
+      class="page"
+      data-lang="en"
+      lang="en"
+      dir="ltr"
+      data-title="Nabd — Know before it fails."
+      data-description="Nabd checks each reading against the limits you set and alerts you when one crosses."
+    >
+      <main>
+        <div class="masthead" id="en-top">
+          <header class="site-head wrap">
+            <a class="brand" href="#en-top" aria-label="Nabd">
+              <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12h4l2.4-6 4.2 12L16 12h5" />
+                </svg>
+              </span>
+              <span class="brand-name" data-copy="brand">Nabd</span>
+            </a>
+
+            <nav class="site-nav" aria-label="Navigation">
+              <a href="#en-how" data-copy="nav.how">How it works</a>
+              <a href="#en-pricing" data-copy="nav.pricing">Pricing</a>
+            </nav>
+
+            <div class="head-actions">
+              <button
+                class="lang-toggle"
+                type="button"
+                data-lang-toggle
+                data-copy="toggle"
+                aria-label="التبديل إلى العربية"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M3 12h18" />
+                  <path d="M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18z" />
+                </svg>
+                <span>العربية</span>
+              </button>
+              <a class="head-signin" data-product-link href="/login" data-copy="nav.signin">Sign in</a>
+            </div>
+          </header>
+
+          <section class="hero wrap">
+            <div class="hero-copy">
+              <p class="eyebrow" data-copy="hero.badge">
+                <span class="eyebrow-dot" aria-hidden="true"></span>
+                Built for cold chains
+              </p>
+              <h1 data-copy="hero.title">Know before it fails.</h1>
+              <p class="hero-lead" data-copy="hero.promise" data-claim="c-threshold">
+                Nabd checks each reading against the limits you set and alerts you when one crosses.
+              </p>
+              <div class="hero-actions">
+                <a class="btn btn-primary" data-cta data-product-link href="/signup?lang=en" data-copy="hero.cta">
+                  Start free
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 12h13" />
+                    <path d="M12 6l6 6-6 6" />
+                  </svg>
+                </a>
+                <a class="link-quiet" href="#en-how" data-copy="hero.secondary">How it works</a>
+              </div>
+            </div>
+
+            <div class="hero-visual" aria-hidden="true">
+              <div class="mock">
+                <div class="mock-top">
+                  <span class="mock-brand">
+                    <span class="mock-pulse" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12h4l2.4-6 4.2 12L16 12h5" />
+                      </svg>
+                    </span>
+                    Nabd
+                  </span>
+                  <span class="mock-tabs">
+                    <span class="is-on">Overview</span>
+                    <span>Alerts</span>
+                  </span>
+                  <span class="mock-live"><span class="live-dot"></span>Live</span>
+                </div>
+
+                <div class="mock-body">
+                  <div class="mock-kpis">
+                    <div class="kpi">
+                      <span class="kpi-label">Temperature</span>
+                      <span class="kpi-value"><bdi class="num" dir="ltr">−18.4&nbsp;<span class="kpi-unit">°C</span></bdi></span>
+                      <span class="kpi-meta is-ok">Within limits</span>
+                    </div>
+                    <div class="kpi">
+                      <span class="kpi-label">Devices</span>
+                      <span class="kpi-value">3<span class="kpi-unit">reporting</span></span>
+                      <span class="kpi-meta">Last reading 2 min ago</span>
+                    </div>
+                  </div>
+
+                  <div class="mock-chart">
+                    <svg viewBox="0 0 420 130" preserveAspectRatio="none">
+                      <defs>
+                        <linearGradient id="en-fill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0" stop-color="#22d3ee" stop-opacity="0.28" />
+                          <stop offset="1" stop-color="#22d3ee" stop-opacity="0" />
+                        </linearGradient>
+                      </defs>
+                      <g stroke="rgba(148,180,220,0.12)" stroke-width="1">
+                        <line x1="0" y1="30" x2="420" y2="30" />
+                        <line x1="0" y1="66" x2="420" y2="66" />
+                        <line x1="0" y1="102" x2="420" y2="102" />
+                      </g>
+                      <line
+                        x1="0"
+                        y1="34"
+                        x2="420"
+                        y2="34"
+                        stroke="#f59e0b"
+                        stroke-width="1.2"
+                        stroke-dasharray="5 6"
+                        opacity="0.55"
+                      />
+                      <path
+                        d="M0 96 L40 92 L80 98 L120 78 L160 84 L200 66 L240 74 L280 52 L320 60 L360 47 L400 53 L420 45 L420 130 L0 130 Z"
+                        fill="url(#en-fill)"
+                      />
+                      <path
+                        d="M0 96 L40 92 L80 98 L120 78 L160 84 L200 66 L240 74 L280 52 L320 60 L360 47 L400 53 L420 45"
+                        fill="none"
+                        stroke="#22d3ee"
+                        stroke-width="2.4"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                      <circle cx="420" cy="45" r="4" fill="#22d3ee" />
+                    </svg>
+                    <span class="chart-tag">Limit <bdi dir="ltr">−15°</bdi></span>
+                  </div>
+
+                  <div class="mock-rows">
+                    <div class="mock-row">
+                      <span class="row-dot is-ok"></span>
+                      <span>Cold room 1</span>
+                      <span class="row-val num">−18.2 °C</span>
+                    </div>
+                    <div class="mock-row">
+                      <span class="row-dot is-ok"></span>
+                      <span>Cold room 2</span>
+                      <span class="row-val num">−17.9 °C</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mock-alert">
+                <span class="alert-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+                  </svg>
+                </span>
+                <span class="alert-copy">
+                  <strong>Silent device</strong>
+                  <span>Cold room 2 · 6 min ago</span>
+                </span>
+                <span class="alert-chip">Alert</span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section class="band band-light" id="en-features">
+          <div class="wrap">
+            <div class="section-head">
+              <h2 data-copy="features.title">What it does</h2>
+            </div>
+
+            <div class="feature-grid">
+              <article class="feature">
+                <span class="feature-icon icon-amber" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 3l18 18" />
+                    <path d="M18 8a6 6 0 0 0-9.3-5" />
+                    <path d="M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h12" />
+                    <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" />
+                  </svg>
+                </span>
+                <h3 data-copy="features.offline.title">Silent-device alerts</h3>
+                <p data-copy="features.offline.body" data-claim="c-offline">
+                  If a device stops reporting past its window, one alert is raised, and it resolves when the
+                  device returns.
+                </p>
+              </article>
+
+              <article class="feature">
+                <span class="feature-icon icon-blue" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 3-6.7" />
+                    <path d="M3 3v6h6" />
+                    <path d="M12 7v5l3 2" />
+                  </svg>
+                </span>
+                <h3 data-copy="features.history.title">History</h3>
+                <p data-copy="features.history.body" data-claim="c-history">
+                  Readings and alerts are kept, so you can look back at what happened to an asset.
+                </p>
+              </article>
+
+              <article class="feature">
+                <span class="feature-icon icon-teal" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    <path d="M9 12l2 2 4-4" />
+                  </svg>
+                </span>
+                <h3 data-copy="features.isolation.title">A separate workspace</h3>
+                <p data-copy="features.isolation.body" data-claim="c-isolation">
+                  Each workspace's data is isolated in the database, and that isolation is tested automatically.
+                </p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="band band-soft" id="en-how">
+          <div class="wrap">
+            <div class="section-head">
+              <h2 data-copy="how.title">How it works</h2>
+            </div>
+
+            <ol class="steps">
+              <li class="step">
+                <h3 data-copy="how.step1.title">Create your workspace</h3>
+                <p data-copy="how.step1.body">Start with your email address.</p>
+              </li>
+              <li class="step">
+                <h3 data-copy="how.step2.title">Add an asset</h3>
+                <p data-copy="how.step2.body">Name what you watch, and choose what it measures.</p>
+              </li>
+              <li class="step">
+                <h3 data-copy="how.step3.title">Add a device</h3>
+                <p data-copy="how.step3.body">Add the device in the app; we connect it with you during the pilot.</p>
+              </li>
+              <li class="step">
+                <h3 data-copy="how.step4.title">Get the alert</h3>
+                <p data-copy="how.step4.body">The alert arrives in the app.</p>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="band band-light" id="en-model">
+          <div class="wrap split">
+            <div class="split-copy">
+              <h2 data-copy="model.title">Any asset</h2>
+              <p class="split-lead" data-copy="model.lead">Cold storage first.</p>
+              <p class="split-body" data-copy="model.body" data-claim="c-generic">
+                The model is not cold-chain-specific: a template carries the sensor channels, and any asset can be
+                modelled.
+              </p>
+            </div>
+
+            <div class="split-visual" aria-hidden="true">
+              <div class="spec">
+                <div class="spec-head">
+                  <span class="spec-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 2l9 5-9 5-9-5 9-5z" />
+                      <path d="M3 12l9 5 9-5" />
+                      <path d="M3 17l9 5 9-5" />
+                    </svg>
+                  </span>
+                  <span class="spec-name">
+                    <strong>Cold room</strong>
+                    <span>Template: fridge</span>
+                  </span>
+                  <span class="spec-chip">Template</span>
+                </div>
+
+                <div class="spec-row">
+                  <span class="spec-num">Channel 1</span>
+                  <strong>Temperature</strong>
+                  <span class="spec-unit"><bdi>°C</bdi></span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-num">Channel 2</span>
+                  <strong>Door</strong>
+                  <span class="spec-unit">open / closed</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-num">Channel 3</span>
+                  <strong>Power</strong>
+                  <span class="spec-unit">on / off</span>
+                </div>
+
+                <div class="spec-foot">
+                  <span class="row-dot is-ok"></span>
+                  <span>3 channels</span>
+                  <span class="spec-foot-note">Extendable by template</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="band band-dark" id="en-language">
+          <div class="wrap lang-wrap">
+            <h2 data-copy="lang.title">Arabic and English</h2>
+            <p class="lang-copy" data-copy="lang.body" data-claim="c-arabic">
+              Arabic and English, right-to-left and left-to-right, both first-class.
+            </p>
+            <div class="lang-switch" aria-hidden="true">
+              <span>العربية</span>
+              <span class="is-on">English</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="band band-light" id="en-pricing">
+          <div class="wrap">
+            <div class="price-card">
+              <span class="price-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20.6 13.4L11 3.8 3.8 11l9.6 9.6a2 2 0 0 0 2.8 0l4.4-4.4a2 2 0 0 0 0-2.8z" />
+                  <circle cx="7.5" cy="7.5" r="1.2" fill="currentColor" stroke="none" />
+                </svg>
+              </span>
+              <h2 data-copy="price.title">Pricing</h2>
+              <p class="price-copy" data-copy="price.body" data-claim="c-price">
+                Pricing on request — tell us the assets you run and we will send the Starter terms in writing.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-foot">
+        <div class="wrap foot-inner">
+          <span class="foot-brand">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12h4l2.4-6 4.2 12L16 12h5" />
+              </svg>
+            </span>
+            <span>Nabd</span>
+          </span>
+          <span class="foot-meta">
+            <a data-product-link href="/login" data-copy="footer.signin">Sign in</a>
+            <span data-copy="footer.copy">© 2026 Nabd</span>
+          </span>
+        </div>
+      </footer>
+    </div>
+    <!-- /lang:en -->
+  </body>
+</html>
