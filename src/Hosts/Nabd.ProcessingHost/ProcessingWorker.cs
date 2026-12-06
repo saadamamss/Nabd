@@ -28,6 +28,7 @@ public sealed class ProcessingWorker(
     ReconcileCounters reconcile,
     RejectionCounters counters,
     FlushCounters flushCounters,
+    BrokerLink brokerLink,
     ILogger<ProcessingWorker> logger,
     ILoggerFactory loggerFactory) : BackgroundService
 {
@@ -69,7 +70,7 @@ public sealed class ProcessingWorker(
             loggerFactory.CreateLogger<FlushPump>());
 
         var consumer = new EmqxIngestConsumer(
-            access, buffer, flush, pump, loggerFactory.CreateLogger("Nabd.Ingestion.Consumer"));
+            access, buffer, flush, pump, brokerLink, loggerFactory.CreateLogger("Nabd.Ingestion.Consumer"));
 
         // P4 spec 02: the watchdog's own loop — 60 s ticks, read-only, its own
         // task. A slow watchdog never touches the ingestion critical path.
