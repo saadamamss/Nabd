@@ -419,6 +419,7 @@
   },
   "errors": {
     "network": "We could not reach the server.",
+    "timeout": "The server took too long to answer. Please try again.",
     "unexpected": "Something went wrong.",
     "forbidden": "Your role does not allow this action.",
     "notFound": "That item no longer exists in this workspace.",
