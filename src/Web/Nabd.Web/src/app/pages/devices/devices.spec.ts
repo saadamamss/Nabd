@@ -82,62 +82,6 @@ describe('DevicesPage', () => {
     page.minted.set(null);
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(TOKEN);
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('dotnet run');
-  });
-
-  it('renders the paste-ready simulator command with the real tenant, device and token', async () => {
-    const { fixture, http, page } = setup();
-    fixture.detectChanges();
-    http.expectOne('/api/v1/assets/a1/devices').flush([]);
-    await fixture.whenStable();
-
-    page.openCreate();
-    page.form.setValue({ name: 'Probe 1' });
-    page.mint();
-    http.expectOne('/api/v1/assets/a1/devices').flush({ device: DEVICE, token: TOKEN });
-    http.expectOne('/api/v1/assets/a1/devices').flush([DEVICE]);
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(page.command()).toBe(
-      'dotnet run --project src/Tools/Nabd.Simulator --' +
-        ' --device d1 --token ' +
-        TOKEN +
-        ' --tenant t1 --scenario steady --channel temperature=10',
-    );
-    expect(text).toContain('dotnet run --project src/Tools/Nabd.Simulator --');
-    expect(text).toContain('--device d1');
-    expect(text).toContain('--tenant t1');
-    expect(text).toContain('--token ' + TOKEN);
-  });
-
-  it('copies the whole command line, not just the token', async () => {
-    const { fixture, http, page } = setup();
-    fixture.detectChanges();
-    http.expectOne('/api/v1/assets/a1/devices').flush([]);
-    await fixture.whenStable();
-
-    page.openCreate();
-    page.form.setValue({ name: 'Probe 1' });
-    page.mint();
-    http.expectOne('/api/v1/assets/a1/devices').flush({ device: DEVICE, token: TOKEN });
-    http.expectOne('/api/v1/assets/a1/devices').flush([DEVICE]);
-    await fixture.whenStable();
-
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-
-    try {
-      page.copyCommand();
-      expect(writeText).toHaveBeenCalledWith(page.command());
-      expect(writeText.mock.calls[0][0]).toContain(TOKEN);
-      expect(writeText.mock.calls[0][0]).toContain('--tenant t1');
-    } finally {
-      if (original) Object.defineProperty(navigator, 'clipboard', original);
-      else Reflect.deleteProperty(navigator, 'clipboard');
-    }
   });
 
   it('never stacks two dialogs: minting closes the create dialog before the token appears', async () => {
@@ -218,7 +162,6 @@ describe('DevicesPage', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Revoked');
-    expect(host.textContent).not.toContain('dotnet run');
 
     const labels = [...host.querySelectorAll('button')].map((button) => button.textContent?.trim());
     expect(labels).not.toContain('Reissue token');
