@@ -85,9 +85,15 @@ import { NoticeService } from '../../core/ui/notice.service';
             <p class="ui-note">{{ 'devices.tokenBody' | transloco }}</p>
             <code class="ui-token">{{ reveal.token }}</code>
             <p class="ui-note">{{ 'devices.tokenWarning' | transloco }}</p>
+            <p class="ui-hint">{{ 'devices.commandTitle' | transloco }}</p>
+            <p class="ui-note">{{ 'devices.commandNote' | transloco }}</p>
+            <code class="ui-token">{{ command() }}</code>
             <div class="ui-actions">
               <button class="ui-btn" type="button" (click)="copy(reveal.token)">
                 {{ (copied() ? 'common.copied' : 'devices.copy') | transloco }}
+              </button>
+              <button class="ui-btn" type="button" (click)="copyCommand()">
+                {{ (copiedCommand() ? 'devices.commandCopied' : 'devices.copyCommand') | transloco }}
               </button>
               <button class="ui-btn is-primary" type="button" (click)="minted.set(null)">
                 {{ 'devices.done' | transloco }}
@@ -202,6 +208,26 @@ export class DevicesPage implements OnInit {
   readonly busy = signal(false);
   readonly minted = signal<DeviceMint | null>(null);
   readonly copied = signal(false);
+  readonly copiedCommand = signal(false);
+
+  /**
+   * P7 spec 03 S1: the exact line the quickstart's terminal step needs. The
+   * tenant id is not displayed anywhere else, and the token exists only while
+   * this dialog is open — so the command is composed from the reveal itself
+   * and dies with it. The value is 10 °C because the quickstart's rule is
+   * 8 °C: a demo that publishes 4 °C never alerts.
+   */
+  readonly command = computed(() => {
+    const reveal = this.minted();
+    if (!reveal) return '';
+    return (
+      'dotnet run --project src/Tools/Nabd.Simulator --' +
+      ` --device ${reveal.device.deviceId}` +
+      ` --token ${reveal.token}` +
+      ` --tenant ${reveal.device.tenantId}` +
+      ' --scenario steady --channel temperature=10'
+    );
+  });
   readonly confirm = signal<{ kind: 'reissue' | 'revoke'; device: DeviceRow } | null>(null);
 
   readonly canManage = computed(() => this.auth.user()?.role !== 'viewer');
@@ -253,6 +279,7 @@ export class DevicesPage implements OnInit {
         this.creating.set(false);
         this.form.reset({ name: '' });
         this.copied.set(false);
+        this.copiedCommand.set(false);
         this.minted.set(mint);
         this.notice.show('toast.deviceMinted', 'success');
         this.load(true);
@@ -297,6 +324,7 @@ export class DevicesPage implements OnInit {
         this.busy.set(false);
         this.confirm.set(null);
         this.copied.set(false);
+        this.copiedCommand.set(false);
         this.minted.set(mint);
         this.notice.show('toast.deviceReissued', 'success');
         this.load(true);
@@ -313,5 +341,10 @@ export class DevicesPage implements OnInit {
   copy(token: string): void {
     void navigator.clipboard?.writeText(token).catch(() => undefined);
     this.copied.set(true);
+  }
+
+  copyCommand(): void {
+    void navigator.clipboard?.writeText(this.command()).catch(() => undefined);
+    this.copiedCommand.set(true);
   }
 }
