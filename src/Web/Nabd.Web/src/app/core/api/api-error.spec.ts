@@ -50,6 +50,8 @@ const SERVER_CODES = [
   'notifications:invalid_severity',
   // spec 09: the console's product — a disabled workspace has its own line
   'identity:tenant_disabled',
+  // spec 12: the boundary's 503 when a dependency times out (retryable, not a bug)
+  'server:timeout',
 ] as const;
 
 describe('describeApiError', () => {
@@ -68,6 +70,17 @@ describe('describeApiError', () => {
       expect(leafExists('en', key), `en.${key} for ${code}`).toBe(true);
       expect(leafExists('ar', key), `ar.${key} for ${code}`).toBe(true);
     }
+  });
+
+  it('a dependency timeout says it is retryable, not that the item vanished', () => {
+    const problem = describeApiError(
+      new HttpErrorResponse({
+        error: { code: 'server:timeout' },
+        status: 503,
+        statusText: 'Service Unavailable',
+      }),
+    );
+    expect(problem).toEqual({ code: 'server:timeout', key: 'errors.timeout' });
   });
 
   it('an unmapped code keeps the raw code and falls back to the generic line', () => {
