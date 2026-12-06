@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Configuration;
 using Nabd.Alerting;
+using Nabd.Ingestion;
 using Nabd.Notifications;
 using Nabd.ProcessingHost;
 using Nabd.ProcessingHost.Observability;
@@ -33,11 +35,18 @@ builder.Services.AddSingleton<TelegramNotifier>();
 builder.Services.AddHostedService<TelegramDispatchWorker>();
 builder.Services.AddHostedService<TelegramBotWorker>();
 
-// P6 spec 09 S3: the loopback scrape door. It reads the counters the pipeline
+// P6 spec 09 S3 + spec 13 S2: the loopback door — one listener, three paths
+// (/metrics, /health/live, /health/ready). It reads the counters the pipeline
 // already writes and never mutates them; NABD_METRICS_URL stays loopback by
 // default, and no public port or container is opened.
+//
+// BrokerLink is built from the SAME config key the worker uses for its shard
+// count, so readiness compares "subscribed" against what this process actually
+// configured. A mismatch can only make readiness pessimistic.
 builder.Services.AddSingleton<PipelineMetrics>();
-builder.Services.AddHostedService<MetricsListener>();
+builder.Services.AddSingleton(new BrokerLink(
+    builder.Configuration.GetValue("Ingestion:ConsumerShards", 1)));
+builder.Services.AddHostedService<LoopbackDoor>();
 
 var host = builder.Build();
 
