@@ -41,8 +41,18 @@ using Nabd.Ingestion.Contracts;
 /// unsubscribe (no new deliveries enter the buffer while the PUBACK path stays
 /// alive) then disconnect. The pump's ONE bounded final flush runs AFTER this
 /// returns (the host orchestrates: consumer stop → FinalFlushAsync).
+///
+/// P6 spec 13 S2: every shard reports its three moments to <see cref="BrokerLink"/> —
+/// connected, grant given, gone — so the host's readiness door can ask whether the
+/// pipeline is actually subscribed, not merely connected (spec 09's finding).
 /// </summary>
-public sealed class EmqxIngestConsumer(IConsumerAccess access, FlushBuffer buffer, FlushOptions flush, FlushPump? ackDrain, ILogger logger)
+public sealed class EmqxIngestConsumer(
+    IConsumerAccess access,
+    FlushBuffer buffer,
+    FlushOptions flush,
+    FlushPump? ackDrain,
+    BrokerLink link,
+    ILogger logger)
 {
     private static readonly TimeSpan BackoffMin = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan BackoffMax = TimeSpan.FromSeconds(60);
@@ -95,6 +105,7 @@ public sealed class EmqxIngestConsumer(IConsumerAccess access, FlushBuffer buffe
                 var options = BuildOptions(access, flush.ReceiveMaximum, clientId, host, port, secret);
 
                 await client.ConnectAsync(options, stoppingToken);
+                link.Connected(shard);                   // the socket is up; no grant yet
                 backoff = BackoffMin;                     // connected: reset the ladder
 
                 // Spec 09 official-run finding (third sibling of the spec-07 fixes):
@@ -127,6 +138,7 @@ public sealed class EmqxIngestConsumer(IConsumerAccess access, FlushBuffer buffe
                 logger.LogInformation(
                     "MQTT consumer shard {Shard} subscribed to {TopicFilter} (Receive Maximum = {ReceiveMaximum})",
                     shard, SubscribedFilter, flush.ReceiveMaximum);
+                if (granted) link.Subscribed(shard);     // the only state that means deliveries arrive
 
                 // Hold the connection open; deliveries arrive through the handler.
                 // AFTER (the fix): poll IsConnected — a keepalive death during a broker
@@ -149,6 +161,12 @@ public sealed class EmqxIngestConsumer(IConsumerAccess access, FlushBuffer buffe
             {
                 logger.LogWarning(ex, "MQTT consumer connection dropped; reconnecting in {Backoff}",
                     backoff);
+            }
+            finally
+            {
+                // P6 spec 13 S2: whatever ended the attempt, this shard is not subscribed
+                // until the grant is asked again — readiness goes pessimistic, never stale.
+                link.Down(shard);
             }
 
             try

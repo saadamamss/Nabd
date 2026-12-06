@@ -1,5 +1,6 @@
 namespace Nabd.IsolationSuite;
 
+using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nabd.Alerting;
 using Nabd.Ingestion;
@@ -72,8 +73,10 @@ public sealed class ProcessingMetricsTests
             Assert.Contains("process_uptime_seconds ", body);
             Assert.Contains("process_start_time_seconds ", body);
 
-            // the recorded gap is pinned, not hidden; the ApiHost's series stay off this host.
-            Assert.DoesNotContain("processing_batch_lag_seconds", body);
+            // P6 spec 13 S3: the gap is CLOSED — the gauge is present at 0 on a quiet buffer
+            // (a gauge may be zero; only a missing source would be a lie). The ApiHost's
+            // series still stay off this host.
+            Assert.Contains("processing_batch_lag_seconds 0", body);
             Assert.DoesNotContain("http_requests_total", body);
         }
     }
@@ -100,14 +103,37 @@ public sealed class ProcessingMetricsTests
 
             // no rejection happened, so there is no code series to invent.
             Assert.DoesNotContain("ingestion_rejected_total", body);
-            Assert.DoesNotContain("processing_batch_lag_seconds", body);
+
+            // the lag gauge is a real source now: 0 on a quiet buffer, never absent.
+            Assert.Contains("processing_batch_lag_seconds 0", body);
+        }
+    }
+
+    [Fact]
+    public void the_batch_lag_is_the_age_of_the_oldest_waiting_delivery()
+    {
+        var lag = new BatchLagGauge();
+        var (metrics, scope) = Fresh(lag: lag);
+
+        using (scope)
+        {
+            lag.Arrived(DateTimeOffset.UtcNow.AddSeconds(-3));
+
+            var body = metrics.Render();
+            var line = body
+                .Split('\n')
+                .Single(l => l.StartsWith("processing_batch_lag_seconds ", StringComparison.Ordinal));
+            var value = double.Parse(line.Split(' ')[1], CultureInfo.InvariantCulture);
+
+            Assert.InRange(value, 2.5, 4.0);
         }
     }
 
     // ---- the pure source: real counters, null unused dependencies ------------
 
     internal static (PipelineMetrics Metrics, IDisposable Scope) Fresh(
-        Action<ReconcileCounters, RejectionCounters, FlushCounters>? seed = null)
+        Action<ReconcileCounters, RejectionCounters, FlushCounters>? seed = null,
+        BatchLagGauge? lag = null)
     {
         var bus = new InProcessEventBus();
         var reconcile = new ReconcileCounters();
@@ -124,7 +150,8 @@ public sealed class ProcessingMetricsTests
             bus, null!, null!, null!, null!, NullLogger<TelegramNotifier>.Instance);
 
         var metrics = new PipelineMetrics(
-            rules, alerts, watchdog, email, telegram, rejections, flushes, reconcile);
+            rules, alerts, watchdog, email, telegram, rejections, flushes, reconcile,
+            lag ?? new BatchLagGauge());
 
         return (metrics, new Scope(rules, alerts, email, telegram));
     }

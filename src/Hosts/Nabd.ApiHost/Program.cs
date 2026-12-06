@@ -6,6 +6,7 @@ using Nabd.Identity.Contracts;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Nabd.ApiHost.Auth;
 using Nabd.ApiHost.Errors;
+using Nabd.ApiHost.Health;
 using Nabd.ApiHost.Observability;
 using Nabd.Admin.Contracts;
 using Nabd.Admin;
@@ -164,13 +165,19 @@ app.MapHealthChecks("/health/live").AllowAnonymous();
 // the honest metrics floor (plan/09 §8 spirit). The counters are THIS
 // process's rejections (HTTP path); the MQTT path's authoritative count rides
 // telemetry.raw_rejects (0019) — DB-backed, no process can lose it.
-app.MapGet("/health/ready", (RejectionCounters counters) => Results.Json(new
+//
+// P6 spec 13 S1: the verdict is real. Postgres is the API's only infrastructure
+// dependency, so readiness means exactly "the database answers" (plan/08 §6),
+// bounded at 2 s; a dead database is 503, never a quiet "degraded" that a deploy
+// probe cannot tell from a healthy host. The version is the SDK's
+// informational string (commit sha included), not a literal.
+app.MapGet("/health/ready", async (TelemetryStoreDb db, RejectionCounters counters, CancellationToken ct) =>
 {
-    status = "degraded",
-    note = "P0 skeleton — readiness checks (db/queue/broker) arrive with the compose services (08 §6)",
-    version = "0.1.0-p0",
-    rejected = counters.Snapshot(),
-})).AllowAnonymous();
+    var databaseUp = await Readiness.DatabaseAnswersAsync(db, ct);
+    return Results.Json(
+        Readiness.Report(databaseUp, counters.Snapshot()),
+        statusCode: databaseUp ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+}).AllowAnonymous();
 
 // P6 spec 09 S2: the scrape door. Anonymous like the health probes (a scraper has no
 // user); the loopback deployment is the boundary. RequestMetricsMiddleware excludes this
