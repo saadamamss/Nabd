@@ -3,6 +3,7 @@ namespace Nabd.ApiHost.Controllers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Nabd.ApiHost.Auth;
+using Nabd.ApiHost.Signup;
 using Nabd.Identity.Contracts;
 
 public sealed record RoleChangeJson(string Role);
@@ -10,12 +11,31 @@ public sealed record LocaleUpdateJson(string Locale);
 
 [ApiController]
 [Route("api/v1/tenants")]
-public sealed class IdentityController(ITenantRegistration registration, IUserManagement users) : ControllerBase
+public sealed class IdentityController(
+    ITenantRegistration registration,
+    IUserManagement users,
+    SignupRateLimiter signupLimiter) : ControllerBase
 {
     [AllowAnonymous]
     [HttpPost]
     public async Task<IActionResult> Register([FromBody] RegisterTenantRequest request, CancellationToken ct)
     {
+        // P7 spec 01 S2: the public door's per-address window. It counts attempts,
+        // not successes — a refused caller has already spent the door's CPU and a
+        // flood of invalid bodies is the same abuse as a flood of valid ones.
+        var address = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        if (!signupLimiter.TryConsume(address, out var retryAfterSeconds))
+        {
+            // the body speaks `code` like every door; the header speaks HTTP to a
+            // client that only reads headers (the ingest and feedback precedents).
+            Response.Headers.RetryAfter = retryAfterSeconds.ToString();
+            return StatusCode(StatusCodes.Status429TooManyRequests, new
+            {
+                code = IdentityErrors.SignupRateLimited,
+                retryAfterSeconds,
+            });
+        }
+
         var result = await registration.RegisterTenantAsync(request, ct);
         return result.IsSuccess ? Ok(result.Value) : Translate(result.Error!);
 

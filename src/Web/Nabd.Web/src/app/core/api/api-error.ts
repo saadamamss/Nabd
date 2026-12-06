@@ -50,6 +50,8 @@ const CODE_KEYS: Readonly<Record<string, string>> = {
   'notifications:invalid_severity': 'errors.invalidSeverity',
   // spec 09: the console's own product — a disabled workspace is not a generic error
   'identity:tenant_disabled': 'errors.tenantDisabled',
+  // P7 spec 01 S2: the public signup door's per-address limit.
+  'identity:signup_rate_limited': 'errors.rateLimited',
   // spec 12: the boundary answers 503 when a dependency times out — retryable, not a bug
   'server:timeout': 'errors.timeout',
 };
