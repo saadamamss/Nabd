@@ -99,6 +99,54 @@
       </ol>
     </section>
 
+    <section class="kit" aria-labelledby="kit-title">
+      <div class="section-head">
+        <h2 id="kit-title">{{ 'guide.kit.title' | transloco }}</h2>
+        <p class="section-lede">{{ 'guide.kit.lede' | transloco }}</p>
+        <p class="kit-scope" role="note">{{ 'guide.kit.scope' | transloco }}</p>
+      </div>
+
+      <div class="kit-grid">
+        <div class="kit-card">
+          <h3>{{ 'guide.kit.boxTitle' | transloco }}</h3>
+          <ul class="kit-list">
+            @for (item of kitBox; track item) {
+              <li>{{ ('guide.kit.box.' + item) | transloco }}</li>
+            }
+          </ul>
+        </div>
+
+        <div class="kit-card">
+          <h3>{{ 'guide.kit.sessionTitle' | transloco }}</h3>
+          <ol class="kit-steps">
+            @for (step of kitSteps; track step) {
+              <li>{{ ('guide.kit.session.' + step) | transloco }}</li>
+            }
+          </ol>
+        </div>
+      </div>
+
+      <h3 class="kit-fixes-title">{{ 'guide.kit.troubleTitle' | transloco }}</h3>
+      <div class="kit-fixes">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'guide.kit.symptom' | transloco }}</th>
+              <th scope="col">{{ 'guide.kit.firstMove' | transloco }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (fix of kitFixes; track fix) {
+              <tr>
+                <td>{{ ('guide.kit.' + fix + '.symptom') | transloco }}</td>
+                <td>{{ ('guide.kit.' + fix + '.fix') | transloco }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="faq" aria-labelledby="faq-title">
       <div class="section-head">
         <h2 id="faq-title">{{ 'guide.faq.title' | transloco }}</h2>

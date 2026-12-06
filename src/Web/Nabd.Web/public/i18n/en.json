@@ -650,6 +650,40 @@
         "caption": "Assets → History"
       }
     },
+    "kit": {
+      "title": "The Starter Kit",
+      "lede": "A small board and a waterproof temperature probe. It reports to the same workspace as your other devices, so the same limits and alerts apply.",
+      "scope": "The Starter Kit is set up with you during the pilot. These are the steps of that session — the kit is not self-serve yet.",
+      "boxTitle": "What is in the box",
+      "box": {
+        "board": "A small Wi-Fi board",
+        "probe": "A waterproof temperature probe",
+        "wires": "A resistor, a small board for the connections, and wires",
+        "power": "A USB power supply"
+      },
+      "sessionTitle": "What happens in the setup session",
+      "session": {
+        "device": "We create the asset and its device in your workspace, and you copy the token — it is shown once.",
+        "wire": "We connect the probe to the board, following the kit's wiring card.",
+        "configure": "We power the board, join it to your Wi-Fi, and give it the device token.",
+        "reading": "The first reading appears on Overview. Its history and alerts then work like any other device's."
+      },
+      "troubleTitle": "If something does not work",
+      "symptom": "What you see",
+      "firstMove": "First move",
+      "nolight": {
+        "symptom": "The board shows no light",
+        "fix": "Check the USB cable and the power supply; try another socket."
+      },
+      "noreading": {
+        "symptom": "No reading appears after setup",
+        "fix": "Confirm the device is using the token you copied. If a new token was issued, the old one stops working immediately."
+      },
+      "offline": {
+        "symptom": "The device shows Offline",
+        "fix": "Check its power and Wi-Fi. Readings resume when it reconnects, and the gap stays visible in history."
+      }
+    },
     "faq": {
       "title": "Frequently asked questions",
       "lede": "Short answers about what Nabd does today.",

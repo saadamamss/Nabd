@@ -90,6 +90,31 @@ describe('HowItWorksPage', () => {
     expect(text(fixture)).toContain('كيف يعمل نبض');
   });
 
+  it('S5.1 describes the kit honestly: scope line, four steps, three fixes, both languages', async () => {
+    configure();
+    const fixture = await render();
+
+    const scope = host(fixture).querySelector('.kit-scope')?.textContent ?? '';
+    expect(scope).toContain('set up with you during the pilot');
+    expect(host(fixture).querySelectorAll('.kit-list li').length).toBe(4);
+    expect(host(fixture).querySelectorAll('.kit-steps li').length).toBe(4);
+    expect(host(fixture).querySelectorAll('.kit-fixes tbody tr').length).toBe(3);
+
+    const en = flatten(DICTIONARIES.en['guide']);
+    const ar = flatten(DICTIONARIES.ar['guide']);
+    for (const key of Object.keys(en).filter((name) => name.startsWith('kit.'))) {
+      expect(en[key]?.trim().length, `empty EN kit copy at ${key}`).toBeGreaterThan(0);
+      expect(ar[key]?.trim().length, `empty AR kit copy at ${key}`).toBeGreaterThan(0);
+    }
+
+    (host(fixture).querySelector('.locale-toggle') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const arScope = host(fixture).querySelector('.kit-scope')?.textContent ?? '';
+    expect(arScope).toContain('خلال التجربة');
+  });
+
   it('S4.1 ships all seven screenshot files, each a PNG under the size ceiling', () => {
     expect(WALKTHROUGH.length).toBe(7);
 
@@ -143,7 +168,8 @@ describe('HowItWorksPage', () => {
     expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());
 
     // The simulator is internal: no customer sentence may mention it or its wire.
-    const forbidden = /\b(dotnet|mqtt|broker|payload|repo|sdk|cli|simulator)\b|tenant id|محاكي/i;
+    const forbidden =
+      /\b(dotnet|mqtt|broker|payload|repo|sdk|cli|simulator|firmware|ssid|gpio|tls)\b|tenant id|nabd-setup|\b1883\b|\b8883\b|محاكي/i;
     for (const sentence of [...Object.values(en), ...Object.values(ar)]) {
       expect(sentence, `forbidden developer term in: ${sentence}`).not.toMatch(forbidden);
     }

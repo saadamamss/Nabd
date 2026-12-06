@@ -41,6 +41,15 @@ export class HowItWorksPage {
   /** The UI walkthrough: each step carries one real screenshot. */
   readonly walkthrough = WALKTHROUGH;
 
+  /** Starter Kit contents (the BOM's Track A reference kit, without the optional reed switch). */
+  readonly kitBox = ['board', 'probe', 'wires', 'power'] as const;
+
+  /** What happens in the pilot setup session — we do it with the customer. */
+  readonly kitSteps = ['device', 'wire', 'configure', 'reading'] as const;
+
+  /** The three symptoms the kit sheet can honestly answer today. */
+  readonly kitFixes = ['nolight', 'noreading', 'offline'] as const;
+
   /** Real questions the shipped screens raise, answered without a roadmap. */
   readonly faqs = [
     'alert',
