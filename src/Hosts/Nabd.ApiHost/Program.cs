@@ -23,6 +23,7 @@ using Nabd.Notifications.Contracts;
 using Nabd.Alerting.Contracts;
 using Nabd.Realtime.Contracts;
 using Nabd.ApiHost.Realtime;
+using Nabd.ApiHost.Signup;
 using Nabd.Feedback;
 using Nabd.Feedback.Contracts;
 using Nabd.SharedKernel;
@@ -64,6 +65,10 @@ builder.Services.AddSingleton<IPlatformUsers>(sp => sp.GetRequiredService<UserMa
 // invite reuses the realm-aware reset lane (S2b), so a staff row can set a first password.
 builder.Services.AddSingleton<IPlatformAdmins, PlatformAdmins>();
 builder.Services.AddSingleton<LoginThrottle>();
+// P7 spec 01 S2: the anonymous signup door's per-address window. The default is
+// ten workspaces an hour; NABD_SIGNUP_LIMIT_PER_HOUR overrides it (0 disables).
+builder.Services.AddSingleton(sp => new SignupRateLimiter(
+    sp.GetRequiredService<IConfiguration>().GetValue("NABD_SIGNUP_LIMIT_PER_HOUR", 10)));
 builder.Services.AddSingleton<IUserAuthentication, UserAuthentication>();
 builder.Services.AddSingleton<IEmailSender, DevLogEmailSender>();
 builder.Services.AddSingleton<AdminDb>();
