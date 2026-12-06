@@ -586,6 +586,7 @@
     "lede": "From an empty workspace to a working monitor, in three steps.",
     "signIn": "Sign in",
     "cta": "Start free",
+    "link": "How it works",
     "concept": {
       "title": "The idea",
       "lede": "Nabd watches what you keep cold. You tell it what normal looks like; it tells you when something isn't.",
@@ -600,6 +601,58 @@
       "visibility": {
         "title": "See everything in one place",
         "body": "The overview shows how every asset is doing right now. History shows the last hour, day, week or month. Alerts keep the record of what went wrong, and when."
+      }
+    },
+    "faq": {
+      "title": "Frequently asked questions",
+      "lede": "Short answers about what Nabd does today.",
+      "alert": {
+        "q": "What counts as an alert?",
+        "a": "An alert opens when a reading stays outside the range you set for longer than the duration you chose. It keeps the reading, the time, and the rule that fired."
+      },
+      "delay": {
+        "q": "Why didn't it alert the moment the temperature rose?",
+        "a": "Because a short excursion is not a failure. You decide how long a reading may stay outside its range before Nabd alerts: a door left open for a moment can pass without a false alarm, while a compressor that keeps failing does not."
+      },
+      "offline": {
+        "q": "What does “offline” mean?",
+        "a": "The device has sent no reading for the number of minutes set in its offline guard. Every device has one from the moment it is created, and you can tune it for each device."
+      },
+      "assetDevice": {
+        "q": "What is an asset, and what is a device?",
+        "a": "An asset is the place you care about — a cold room, a fridge, a tank. A device is the sensor that reports from it. One asset can have more than one device."
+      },
+      "history": {
+        "q": "How far back can I look?",
+        "a": "History shows the last hour, 24 hours, 7 days or 30 days, and you can choose a custom range."
+      },
+      "hardware": {
+        "q": "Do I need special hardware?",
+        "a": "For live readings, yes: a sensor that reports a measurement to your workspace. The Starter Kit is the hardware we support, and we set it up with you during the pilot."
+      },
+      "phone": {
+        "q": "Can I use it on my phone?",
+        "a": "Yes. Nabd runs in a modern web browser on a phone, tablet or laptop. There is nothing to install."
+      },
+      "languages": {
+        "q": "Does it work in Arabic?",
+        "a": "Yes. The interface is available in Arabic and English, and Arabic switches the layout to right-to-left."
+      },
+      "people": {
+        "q": "Can my team use the same workspace?",
+        "a": "Yes. A workspace admin can add people and give each one a role. A viewer can see everything and acknowledge alerts, but cannot change assets, rules, devices or people."
+      },
+      "token": {
+        "q": "What if I lose a device's token?",
+        "a": "The token is shown once. If it is lost, issue a new one for that device: the old token stops working immediately, and the device must be set up with the new one. A revoked device cannot be restored — add a new device instead."
+      },
+      "notifications": {
+        "q": "How will I be told about an alert?",
+        "a": "Link your Telegram in Settings to receive alerts in that chat. Email alerts are configured for the whole workspace and sent to every member; a per-person email switch does not exist in this version."
+      },
+      "verification": {
+        "q": "Do I need to confirm my email?",
+        "a": "No. We don't send a verification email, so a new workspace can sign in immediately."
       }
     }
   }

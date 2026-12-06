@@ -194,6 +194,57 @@
   line-height: 1.6;
 }
 
+.faq-list {
+  display: grid;
+  gap: 0.6rem;
+  max-inline-size: 52rem;
+}
+
+.faq-item {
+  padding-inline: 1.1rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-md);
+  background: var(--app-surface);
+}
+
+.faq-item summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-item summary::after {
+  content: '+';
+  color: var(--app-brand);
+  font-weight: 700;
+}
+
+.faq-item[open] summary::after {
+  content: '−';
+}
+
+.faq-item summary:focus-visible {
+  outline: 2px solid var(--app-brand);
+  outline-offset: 2px;
+  border-radius: var(--app-radius-sm);
+}
+
+.faq-item p {
+  margin: 0;
+  padding-block-end: 1rem;
+  color: var(--app-text-muted);
+  line-height: 1.6;
+}
+
 .guide-foot {
   padding: 1.5rem clamp(1rem, 4vw, 2.5rem);
   border-block-start: 1px solid var(--app-border);

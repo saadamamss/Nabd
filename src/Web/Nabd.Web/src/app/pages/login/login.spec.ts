@@ -187,4 +187,17 @@ describe('LoginPage', () => {
     expect(link).not.toBeNull();
     expect(link?.textContent).toContain('Create a workspace');
   });
+
+  it('S2b lets a visitor read how the product works before signing in', async () => {
+    configure();
+    http = TestBed.inject(HttpTestingController);
+
+    const fixture = TestBed.createComponent(LoginPage);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a[href="/how-it-works"]');
+    expect(link).not.toBeNull();
+    expect(link?.textContent).toContain('How it works');
+  });
 });

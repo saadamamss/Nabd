@@ -67,6 +67,22 @@
         }
       </ol>
     </section>
+
+    <section class="faq" aria-labelledby="faq-title">
+      <div class="section-head">
+        <h2 id="faq-title">{{ 'guide.faq.title' | transloco }}</h2>
+        <p class="section-lede">{{ 'guide.faq.lede' | transloco }}</p>
+      </div>
+
+      <div class="faq-list">
+        @for (item of faqs; track item) {
+          <details class="faq-item">
+            <summary>{{ ('guide.faq.' + item + '.q') | transloco }}</summary>
+            <p>{{ ('guide.faq.' + item + '.a') | transloco }}</p>
+          </details>
+        }
+      </div>
+    </section>
   </main>
 
   <footer class="guide-foot">

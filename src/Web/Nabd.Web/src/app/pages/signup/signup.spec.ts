@@ -254,4 +254,17 @@ describe('SignupPage', () => {
     expect(element.querySelector('app-shell, nav.shell, .shell')).toBeNull();
     expect(element.querySelector('form')).not.toBeNull();
   });
+
+  it('S2b links to the guide, so a visitor can read before creating a workspace', async () => {
+    configure();
+    http = TestBed.inject(HttpTestingController);
+
+    const fixture = TestBed.createComponent(SignupPage);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a[href="/how-it-works"]');
+    expect(link).not.toBeNull();
+    expect(link?.textContent).toContain('How it works');
+  });
 });

@@ -22,4 +22,20 @@ export class HowItWorksPage {
 
   /** The concept's three steps, in the order a new workspace meets them. */
   readonly steps = ['monitor', 'thresholds', 'visibility'] as const;
+
+  /** Real questions the shipped screens raise, answered without a roadmap. */
+  readonly faqs = [
+    'alert',
+    'delay',
+    'offline',
+    'assetDevice',
+    'history',
+    'hardware',
+    'phone',
+    'languages',
+    'people',
+    'token',
+    'notifications',
+    'verification',
+  ] as const;
 }

@@ -88,6 +88,21 @@ describe('HowItWorksPage', () => {
     expect(text(fixture)).toContain('كيف يعمل نبض');
   });
 
+  it('S3.1 answers twelve real questions, each with a sentence in both languages', async () => {
+    configure();
+    const fixture = await render();
+
+    expect(host(fixture).querySelectorAll('details.faq-item').length).toBe(12);
+
+    const en = flatten(DICTIONARIES.en['guide']);
+    const ar = flatten(DICTIONARIES.ar['guide']);
+    for (const key of Object.keys(en).filter((name) => name.startsWith('faq.'))) {
+      expect(en[key]?.trim().length, `empty EN answer at ${key}`).toBeGreaterThan(0);
+      expect(ar[key]?.trim().length, `empty AR answer at ${key}`).toBeGreaterThan(0);
+    }
+    expect(text(fixture)).toContain('What counts as an alert?');
+  });
+
   it('S2.4 the guide copy names no developer tool in either language, and both have every key', () => {
     const en = flatten(DICTIONARIES.en['guide']);
     const ar = flatten(DICTIONARIES.ar['guide']);
