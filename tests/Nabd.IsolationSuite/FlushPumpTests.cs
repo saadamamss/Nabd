@@ -859,11 +859,14 @@ public sealed class FlushPumpTests
         // The TelemetryStore room's surfaces can NEVER be constructor-reachable.
         Assert.DoesNotContain(parameters, p => (p.ParameterType.Namespace ?? "").StartsWith("Nabd.TelemetryStore"));
 
-        // The buffer's own wall (AMENDED P4 spec 02): its constructor takes
-        // ONLY the flush size (an int) + the Ingestion-room reconcile ledger
-        // (required, fail-shut) — still no store/resolution/receipt port.
+        // The buffer's own wall (AMENDED P4 spec 02, P6 spec 13 S3): its constructor
+        // takes ONLY the flush size (an int), the Ingestion-room reconcile ledger
+        // (required, fail-shut) and the Ingestion-room lag gauge (a value, not a port)
+        // — still no store/resolution/receipt port.
         var bufferCtor = Assert.Single(typeof(FlushBuffer).GetConstructors());
-        Assert.Equal([typeof(int), typeof(ReconcileCounters)], bufferCtor.GetParameters().Select(p => p.ParameterType).ToArray());
+        Assert.Equal(
+            [typeof(int), typeof(ReconcileCounters), typeof(BatchLagGauge)],
+            bufferCtor.GetParameters().Select(p => p.ParameterType).ToArray());
 
         // And the delivery envelope carries no room types at all (pure data).
         var envelopeCtor = Assert.Single(typeof(IngestEnvelope).GetConstructors());

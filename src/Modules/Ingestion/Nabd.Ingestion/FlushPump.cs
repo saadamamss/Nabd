@@ -69,7 +69,8 @@ public sealed class FlushPump(
     FlushCounters flushCounters,
     ReconcileCounters? reconcile,
     IEventBus bus,
-    ILogger<FlushPump> logger)
+    ILogger<FlushPump> logger,
+    BatchLagGauge? lag = null)
 {
     /// <summary>Serializes flush attempts — the timer wake, the size wake, and the final flush never interleave.</summary>
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -196,6 +197,10 @@ public sealed class FlushPump(
         }
         finally
         {
+            // P6 spec 13 S3: the busy->quiet edge — nothing is left to flush, so the
+            // lag is zero until the next delivery stamps. Sampled on every outcome
+            // (nothing, completed, abort, cancel): all of them end with the same question.
+            if (buffer.IsQuiet) lag?.Quiet();
             _gate.Release();
         }
     }

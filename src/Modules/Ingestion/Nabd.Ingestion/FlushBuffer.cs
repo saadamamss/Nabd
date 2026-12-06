@@ -51,12 +51,15 @@ public sealed class FlushBuffer
     private long _bufferedReadings;
     private TaskCompletionSource _sizeTrigger = NewTrigger();
     private readonly ReconcileCounters _reconcile;
-    public FlushBuffer(int flushSize, ReconcileCounters reconcile)
+    private readonly BatchLagGauge? _lag;
+
+    public FlushBuffer(int flushSize, ReconcileCounters reconcile, BatchLagGauge? lag = null)
     {
         if (flushSize < 1)
             throw new ArgumentOutOfRangeException(nameof(flushSize), "FlushSize must be >= 1 (fail-shut).");
         _flushSize = flushSize;
         _reconcile = reconcile ?? throw new ArgumentNullException(nameof(reconcile));
+        _lag = lag;   // P6 spec 13 S3: the lag gauge's stamp point (optional — tests omit it)
     }
 
     /// <summary>
@@ -65,6 +68,11 @@ public sealed class FlushBuffer
     /// </summary>
     public void Offer(IngestEnvelope envelope, Func<CancellationToken, Task> ack)
     {
+        // P6 spec 13 S3: the FIRST delivery waiting stamps the lag; the pump clears it
+        // when the buffer goes quiet. Marked at arrival, before parse — a parse-reject
+        // waits for its receipt too.
+        _lag?.Arrived(envelope.ReceivedAtUtc);
+
         ReadingBatch? parsed = null;
         if (PayloadV1Parser.TryParse(envelope.Payload, PayloadV1Parser.MaxReadingsPerMessage, out var batch, out _))
             parsed = batch;

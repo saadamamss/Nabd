@@ -16,9 +16,10 @@ using Nabd.SharedKernel;
 /// invents no measurement. Per-process by nature: a restart resets every counter, which
 /// is exactly what a Prometheus counter is for.
 ///
-/// Deliberately absent: <c>processing.batch_lag_seconds</c> — no source measures it, so
-/// the series is omitted rather than faked. No histograms (no consumer until a scraper
-/// exists) and no cross-process aggregation.
+/// <c>processing_batch_lag_seconds</c> (P6 spec 13 S3) is the age of the oldest delivery
+/// still waiting in the flush buffer, from the broker's own stamp — the batch queue's
+/// share of NFR-02, not the whole alert-latency number. No histograms (no consumer until
+/// a scraper exists) and no cross-process aggregation.
 /// </summary>
 public sealed class PipelineMetrics
 {
@@ -30,6 +31,7 @@ public sealed class PipelineMetrics
     private readonly RejectionCounters _rejections;
     private readonly FlushCounters _flushes;
     private readonly ReconcileCounters _reconcile;
+    private readonly BatchLagGauge _lag;
     private readonly long _startTimestamp = Stopwatch.GetTimestamp();
     private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
 
@@ -41,7 +43,8 @@ public sealed class PipelineMetrics
         TelegramNotifier telegram,
         RejectionCounters rejections,
         FlushCounters flushes,
-        ReconcileCounters reconcile)
+        ReconcileCounters reconcile,
+        BatchLagGauge lag)
     {
         _rules = rules;
         _alerts = alerts;
@@ -51,6 +54,7 @@ public sealed class PipelineMetrics
         _rejections = rejections;
         _flushes = flushes;
         _reconcile = reconcile;
+        _lag = lag;
     }
 
     /// <summary>The scrape body — the S1 renderer over one frozen read.</summary>
@@ -117,6 +121,10 @@ public sealed class PipelineMetrics
                 "Ingestion rejections by reason code in this process.", count,
                 new Dictionary<string, string> { ["code"] = code });
         }
+
+        Add(samples, "processing_batch_lag_seconds", MetricKind.Gauge,
+            "Age of the oldest delivery still waiting to be flushed, from its broker arrival stamp.",
+            _lag.AgeSeconds(DateTimeOffset.UtcNow));
 
         var ledger = _reconcile.Snapshot();
         Add(samples, "ingestion_reconcile_deficit", MetricKind.Gauge,

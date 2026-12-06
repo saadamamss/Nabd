@@ -29,6 +29,7 @@ public sealed class ProcessingWorker(
     RejectionCounters counters,
     FlushCounters flushCounters,
     BrokerLink brokerLink,
+    BatchLagGauge batchLag,
     ILogger<ProcessingWorker> logger,
     ILoggerFactory loggerFactory) : BackgroundService
 {
@@ -60,14 +61,15 @@ public sealed class ProcessingWorker(
             "ProcessingHost up — P4 spec 01 (sharded) + spec 02 (reconcile guard): {Shards} connection(s) × RM {ReceiveMaximum} (aggregate {Aggregate}), flush trigger {FlushSize}, reconcile tick 60 s.",
             flush.ConsumerShards, flush.ReceiveMaximum, flush.AggregateWindow, flush.FlushSize);
 
-        var buffer = new FlushBuffer(flush.FlushSize, reconcile);
+        var buffer = new FlushBuffer(flush.FlushSize, reconcile, batchLag);
 
         var rawRejects = new RawRejectsStore(telemetryDb);
         var pump = new FlushPump(
             buffer, flush, edges, pipeline, store, rawRejects, tracker, counters, flushCounters,
             reconcile,
             bus,
-            loggerFactory.CreateLogger<FlushPump>());
+            loggerFactory.CreateLogger<FlushPump>(),
+            batchLag);
 
         var consumer = new EmqxIngestConsumer(
             access, buffer, flush, pump, brokerLink, loggerFactory.CreateLogger("Nabd.Ingestion.Consumer"));

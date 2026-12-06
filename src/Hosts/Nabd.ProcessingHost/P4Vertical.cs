@@ -42,6 +42,11 @@ public static class P4Vertical
         services.TryAddSingleton(sp => new RejectionCounters(sp.GetRequiredService<ReconcileCounters>()));
         services.TryAddSingleton(sp => new FlushCounters(sp.GetRequiredService<ReconcileCounters>()));
 
+        // P6 spec 13 S3: ONE lag gauge — the buffer stamps it, the pump clears it, the
+        // snapshot reads it. Registered here so the E2E's registration list matches the
+        // host's (the same law as the counters above).
+        services.TryAddSingleton<BatchLagGauge>();
+
         services.AddHostedService<DeviceStatusFlushWorker>();
 
         services.AddSingleton<RulesDb>();
