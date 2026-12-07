@@ -246,7 +246,7 @@
   text-align: center;
 }
 
-@media (min-width: 900px) {
+@media (width >= 900px) {
   .walkthrough-step {
     grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
     gap: clamp(1.5rem, 4vw, 3rem);
