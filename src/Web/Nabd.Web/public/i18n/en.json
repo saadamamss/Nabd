@@ -633,20 +633,20 @@
       },
       "reading": {
         "title": "Watch the first reading",
-        "body": "Open Overview. As soon as the device reports, its card shows the latest reading and when it arrived. A Healthy state means the reading is inside its limits.",
-        "alt": "The overview with an asset card and a live reading",
+        "body": "Open Overview. As soon as the device reports, its card turns Healthy and shows how recently the reading arrived. A Healthy state means the reading is inside its limits.",
+        "alt": "The overview with asset cards reporting seconds ago",
         "caption": "Overview"
       },
       "alert": {
         "title": "Open the alert",
         "body": "When a reading stays outside its range for the duration you set, Alerts shows an open alert with the reading, the time and the rule that fired. Acknowledge it when someone is on it, and resolve it when the problem is fixed.",
-        "alt": "The alert list with one open alert",
+        "alt": "The alert list with open alerts",
         "caption": "Alerts"
       },
       "history": {
         "title": "Read the history",
         "body": "Open the asset's History to see every reading over the last hour, 24 hours, 7 days or 30 days — or a custom range. The chart keeps the gap where a device went silent.",
-        "alt": "The history chart over 24 hours",
+        "alt": "The history chart for temperature with the 24-hour range selected",
         "caption": "Assets → History"
       }
     },
