@@ -60,7 +60,7 @@
   <p data-claim="l-isolation">بيانات كل مساحة عمل محفوظة في قاعدة بيانات نشغّلها، مع عزْل على مستوى الصف لكل مساحة عمل، ويُختبر هذا العزل آليًا.</p>
 
   <h2>مدة الاحتفاظ</h2>
-  <p>هذه المسودة لا تذكر مدة الاحتفاظ بالقراءات. تُكتب الجملة بالمدة الفعلية عند تشغيل السياسة المجدولة التي تنفّذها.</p>
+  <p data-claim="l-retention">تُحفظ القراءات مدة 180 يومًا بسياسة مجدولة، ثم تُحذف. أما البيانات المجمّعة المشتقة منها فتُحفظ لمدة أطول.</p>
 
   <h2>ملفات تعريف الارتباط</h2>
   <p data-claim="l-cookie">نضع ملف تعريف ارتباط واحدًا فقط باسم nabd_refresh. وهو غير متاح لجافاسكريبت، ويُرسل إلى نقاط الدخول فقط، ووجوده لبقائك مسجّل الدخول. لا نضع أي ملف تعريف ارتباط للتحليلات أو للإعلانات أو لأي طرف ثالث، ولا يعمل أي سكربت لطرف ثالث.</p>
@@ -89,7 +89,7 @@
   <p data-claim="l-isolation">Each workspace's data lives in a database we operate, with row-level isolation per workspace, and that isolation is tested automatically.</p>
 
   <h2>How long we keep it</h2>
-  <p>This draft does not state a retention period for readings. The sentence is written with the actual period once the scheduled policy that enforces it is running.</p>
+  <p data-claim="l-retention">Readings are kept for 180 days by a scheduled policy, then dropped. Aggregates built from them are kept longer.</p>
 
   <h2>Cookies</h2>
   <p data-claim="l-cookie">We set exactly one cookie, nabd_refresh. It is HttpOnly, it is sent only to the sign-in endpoints, and it exists so you stay signed in. We set no analytics, advertising or third-party cookie, and no third-party script runs.</p>
