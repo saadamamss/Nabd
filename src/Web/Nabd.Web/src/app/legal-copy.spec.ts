@@ -23,8 +23,8 @@ const files = Object.fromEntries(
 
 /** Spec 04 D3: the four entity values are the owner's, and the banner tracks them. */
 const PLACEHOLDER = /\[(?:ENTITY NAME|ADDRESS|EMAIL|JURISDICTION)\]/;
-/** Spec 04 D4: these two sentences wait for S3–S4, where their processes are built. */
-const RESERVED_CLAIMS = ['l-export', 'l-erasure'];
+/** Spec 04 D4: the one remaining sentence waits for S4, where its process is built. */
+const RESERVED_CLAIMS = ['l-export'];
 
 function normalize(value: string): string {
   return value
@@ -207,7 +207,7 @@ describe('legal pages copy', () => {
     expect([...written].filter((id) => id.startsWith('l-')).sort()).toEqual(publishable);
   });
 
-  it('S1.9 states the live retention period and leaves export and erasure unwritten', () => {
+  it('S1.9 states what is live — retention and erasure — and leaves export unwritten', () => {
     for (const page of PAGES) {
       const source = files[page];
       const text = textOf(source);
@@ -216,13 +216,16 @@ describe('legal pages copy', () => {
         expect(source, `${page} must not claim ${id} yet`).not.toContain(`data-claim="${id}"`);
       }
 
-      // S2 added the one sentence the live policy proves; it lives on the privacy page only.
+      // The retention sentence and the erasure sentence are live; both live on privacy only.
       const onPrivacy = page === 'privacy';
       expect(source.includes('data-claim="l-retention"'), `${page} carries the retention claim`).toBe(
         onPrivacy,
       );
       expect(/\b180\b/.test(text), `${page} states the policy's period`).toBe(onPrivacy);
-      expect(text, `${page} states no turnaround yet`).not.toMatch(/\b30 days\b/);
+      expect(source.includes('data-claim="l-erasure"'), `${page} carries the erasure claim`).toBe(
+        onPrivacy,
+      );
+      expect(text, `${page} states no export turnaround yet`).not.toMatch(/\b30 days\b/);
       expect(text, `${page} reuses no marketing claim`).not.toMatch(/data-claim="c-/);
 
       const dataSentence = 'Your data is yours: export and delete on request.';
