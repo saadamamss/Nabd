@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { AuthService } from '../../core/auth/auth.service';
 import { LocaleService } from '../../core/i18n/locale.service';
 
 /**
@@ -34,6 +35,13 @@ export const WALKTHROUGH = [
 })
 export class HowItWorksPage {
   readonly locale = inject(LocaleService);
+
+  /**
+   * The page is anonymous, but not amnesiac: a visitor who already holds a
+   * session (the app restores it before the first navigation) is offered no
+   * sign-in link. A staff session counts too — it is signed in.
+   */
+  readonly auth = inject(AuthService);
 
   /** The concept's three steps, in the order a new workspace meets them. */
   readonly steps = ['monitor', 'thresholds', 'visibility'] as const;

@@ -37,7 +37,9 @@
         </svg>
         {{ 'locale.switchTo' | transloco }}
       </button>
-      <a class="top-link" routerLink="/login">{{ 'guide.signIn' | transloco }}</a>
+      @if (!auth.isAuthenticated()) {
+        <a class="top-link" routerLink="/login">{{ 'guide.signIn' | transloco }}</a>
+      }
     </div>
   </header>
 
@@ -47,7 +49,9 @@
       <p class="lede">{{ 'guide.lede' | transloco }}</p>
       <div class="cta">
         <a class="cta-btn is-primary" routerLink="/signup">{{ 'guide.cta' | transloco }}</a>
-        <a class="cta-btn" routerLink="/login">{{ 'guide.signIn' | transloco }}</a>
+        @if (!auth.isAuthenticated()) {
+          <a class="cta-btn" routerLink="/login">{{ 'guide.signIn' | transloco }}</a>
+        }
       </div>
     </section>
 

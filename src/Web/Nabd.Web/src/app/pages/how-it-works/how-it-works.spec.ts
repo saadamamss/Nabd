@@ -1,17 +1,28 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
 import { provideTestTransloco } from '../../testing/test-transloco';
 import { DICTIONARIES } from '../../testing/test-dictionaries';
 import { routes } from '../../app.routes';
 import { Shell } from '../../layout/shell/shell';
 import { HowItWorksPage, WALKTHROUGH } from './how-it-works';
 
-function configure(): void {
+function configure(authenticated = false): void {
   TestBed.configureTestingModule({
     imports: [HowItWorksPage],
-    providers: [provideRouter([]), ...provideTestTransloco()],
+    providers: [
+      provideRouter([]),
+      ...provideTestTransloco(),
+      // The page reads the session's boolean; the language switch reads the
+      // user's locale. No HTTP surface is involved in either.
+      {
+        provide: AuthService,
+        useValue: { isAuthenticated: signal(authenticated), user: signal(null) },
+      },
+    ],
   });
 }
 
@@ -144,6 +155,18 @@ describe('HowItWorksPage', () => {
       expect(image.getAttribute('height')).toBe('900');
       expect(caption.length).toBeGreaterThan(0);
     }
+  });
+
+  it('S6.1 offers sign-in to a visitor, and to nobody who already has a session', async () => {
+    configure(false);
+    const visitor = await render();
+    expect(host(visitor).querySelectorAll('a[href="/login"]').length).toBe(2);
+    TestBed.resetTestingModule();
+
+    configure(true);
+    const session = await render();
+    expect(host(session).querySelectorAll('a[href="/login"]').length).toBe(0);
+    expect(text(session)).not.toContain('Sign in');
   });
 
   it('S3.1 answers twelve real questions, each with a sentence in both languages', async () => {
