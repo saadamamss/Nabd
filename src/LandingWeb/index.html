@@ -28,7 +28,7 @@
     >
       <main>
         <div class="masthead" id="ar-top">
-          <header class="site-head wrap">
+          <header class="site-head">
             <a class="brand" href="#ar-top" aria-label="نبض">
               <span class="brand-mark" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -141,17 +141,18 @@
                       />
                       <path
                         d="M0 96 L40 92 L80 98 L120 78 L160 84 L200 66 L240 74 L280 52 L320 60 L360 47 L400 53 L420 45 L420 130 L0 130 Z"
-                        fill="url(#ar-fill)"
+                        class="chart-area" fill="url(#ar-fill)"
                       />
                       <path
                         d="M0 96 L40 92 L80 98 L120 78 L160 84 L200 66 L240 74 L280 52 L320 60 L360 47 L400 53 L420 45"
+                        class="chart-line" pathLength="1"
                         fill="none"
                         stroke="#22d3ee"
                         stroke-width="2.4"
                         stroke-linecap="round"
                         stroke-linejoin="round"
                       />
-                      <circle cx="420" cy="45" r="4" fill="#22d3ee" />
+                      <circle class="chart-dot" cx="420" cy="45" r="4" fill="#22d3ee" />
                     </svg>
                     <span class="chart-tag">الحد <bdi dir="ltr">−15°</bdi></span>
                   </div>
@@ -190,12 +191,12 @@
 
         <section class="band band-light" id="ar-features">
           <div class="wrap">
-            <div class="section-head">
+            <div class="section-head" data-reveal>
               <h2 data-copy="features.title">ماذا يفعل</h2>
             </div>
 
             <div class="feature-grid">
-              <article class="feature">
+              <article class="feature" data-reveal>
                 <span class="feature-icon icon-amber" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M3 3l18 18" />
@@ -210,7 +211,7 @@
                 </p>
               </article>
 
-              <article class="feature">
+              <article class="feature" data-reveal>
                 <span class="feature-icon icon-blue" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M3 12a9 9 0 1 0 3-6.7" />
@@ -224,7 +225,7 @@
                 </p>
               </article>
 
-              <article class="feature">
+              <article class="feature" data-reveal>
                 <span class="feature-icon icon-teal" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
@@ -242,24 +243,24 @@
 
         <section class="band band-soft" id="ar-how">
           <div class="wrap">
-            <div class="section-head">
+            <div class="section-head" data-reveal>
               <h2 data-copy="how.title">كيف يعمل</h2>
             </div>
 
             <ol class="steps">
-              <li class="step">
+              <li class="step" data-reveal>
                 <h3 data-copy="how.step1.title">أنشئ مساحة العمل</h3>
                 <p data-copy="how.step1.body">ابدأ ببريدك الإلكتروني.</p>
               </li>
-              <li class="step">
+              <li class="step" data-reveal>
                 <h3 data-copy="how.step2.title">أضف أصلًا</h3>
                 <p data-copy="how.step2.body">سمِّ ما تراقبه، واختر ما يقيسه.</p>
               </li>
-              <li class="step">
+              <li class="step" data-reveal>
                 <h3 data-copy="how.step3.title">أضف جهازًا</h3>
                 <p data-copy="how.step3.body">أضف الجهاز في التطبيق، ونربطه معك خلال التجربة.</p>
               </li>
-              <li class="step">
+              <li class="step" data-reveal>
                 <h3 data-copy="how.step4.title">استلم التنبيه</h3>
                 <p data-copy="how.step4.body">يصل التنبيه داخل التطبيق.</p>
               </li>
@@ -269,7 +270,7 @@
 
         <section class="band band-light" id="ar-model">
           <div class="wrap split">
-            <div class="split-copy">
+            <div class="split-copy" data-reveal>
               <h2 data-copy="model.title">لأي أصل</h2>
               <p class="split-lead" data-copy="model.lead">التبريد أولًا.</p>
               <p class="split-body" data-copy="model.body" data-claim="c-generic">
@@ -277,7 +278,7 @@
               </p>
             </div>
 
-            <div class="split-visual" aria-hidden="true">
+            <div class="split-visual" data-reveal aria-hidden="true">
               <div class="spec">
                 <div class="spec-head">
                   <span class="spec-icon">
@@ -321,7 +322,7 @@
         </section>
 
         <section class="band band-dark" id="ar-language">
-          <div class="wrap lang-wrap">
+          <div class="wrap lang-wrap" data-reveal>
             <h2 data-copy="lang.title">العربية والإنجليزية</h2>
             <p class="lang-copy" data-copy="lang.body" data-claim="c-arabic">
               العربية والإنجليزية، من اليمين إلى اليسار ومن اليسار إلى اليمين، وكلاهما مدعوم بالكامل.
@@ -335,7 +336,7 @@
 
         <section class="band band-light" id="ar-pricing">
           <div class="wrap">
-            <div class="price-card">
+            <div class="price-card" data-reveal>
               <span class="price-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M20.6 13.4L11 3.8 3.8 11l9.6 9.6a2 2 0 0 0 2.8 0l4.4-4.4a2 2 0 0 0 0-2.8z" />
@@ -381,7 +382,7 @@
     >
       <main>
         <div class="masthead" id="en-top">
-          <header class="site-head wrap">
+          <header class="site-head">
             <a class="brand" href="#en-top" aria-label="Nabd">
               <span class="brand-mark" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -494,17 +495,18 @@
                       />
                       <path
                         d="M0 96 L40 92 L80 98 L120 78 L160 84 L200 66 L240 74 L280 52 L320 60 L360 47 L400 53 L420 45 L420 130 L0 130 Z"
-                        fill="url(#en-fill)"
+                        class="chart-area" fill="url(#en-fill)"
                       />
                       <path
                         d="M0 96 L40 92 L80 98 L120 78 L160 84 L200 66 L240 74 L280 52 L320 60 L360 47 L400 53 L420 45"
+                        class="chart-line" pathLength="1"
                         fill="none"
                         stroke="#22d3ee"
                         stroke-width="2.4"
                         stroke-linecap="round"
                         stroke-linejoin="round"
                       />
-                      <circle cx="420" cy="45" r="4" fill="#22d3ee" />
+                      <circle class="chart-dot" cx="420" cy="45" r="4" fill="#22d3ee" />
                     </svg>
                     <span class="chart-tag">Limit <bdi dir="ltr">−15°</bdi></span>
                   </div>
@@ -543,12 +545,12 @@
 
         <section class="band band-light" id="en-features">
           <div class="wrap">
-            <div class="section-head">
+            <div class="section-head" data-reveal>
               <h2 data-copy="features.title">What it does</h2>
             </div>
 
             <div class="feature-grid">
-              <article class="feature">
+              <article class="feature" data-reveal>
                 <span class="feature-icon icon-amber" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M3 3l18 18" />
@@ -564,7 +566,7 @@
                 </p>
               </article>
 
-              <article class="feature">
+              <article class="feature" data-reveal>
                 <span class="feature-icon icon-blue" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M3 12a9 9 0 1 0 3-6.7" />
@@ -578,7 +580,7 @@
                 </p>
               </article>
 
-              <article class="feature">
+              <article class="feature" data-reveal>
                 <span class="feature-icon icon-teal" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
@@ -596,24 +598,24 @@
 
         <section class="band band-soft" id="en-how">
           <div class="wrap">
-            <div class="section-head">
+            <div class="section-head" data-reveal>
               <h2 data-copy="how.title">How it works</h2>
             </div>
 
             <ol class="steps">
-              <li class="step">
+              <li class="step" data-reveal>
                 <h3 data-copy="how.step1.title">Create your workspace</h3>
                 <p data-copy="how.step1.body">Start with your email address.</p>
               </li>
-              <li class="step">
+              <li class="step" data-reveal>
                 <h3 data-copy="how.step2.title">Add an asset</h3>
                 <p data-copy="how.step2.body">Name what you watch, and choose what it measures.</p>
               </li>
-              <li class="step">
+              <li class="step" data-reveal>
                 <h3 data-copy="how.step3.title">Add a device</h3>
                 <p data-copy="how.step3.body">Add the device in the app; we connect it with you during the pilot.</p>
               </li>
-              <li class="step">
+              <li class="step" data-reveal>
                 <h3 data-copy="how.step4.title">Get the alert</h3>
                 <p data-copy="how.step4.body">The alert arrives in the app.</p>
               </li>
@@ -623,7 +625,7 @@
 
         <section class="band band-light" id="en-model">
           <div class="wrap split">
-            <div class="split-copy">
+            <div class="split-copy" data-reveal>
               <h2 data-copy="model.title">Any asset</h2>
               <p class="split-lead" data-copy="model.lead">Cold storage first.</p>
               <p class="split-body" data-copy="model.body" data-claim="c-generic">
@@ -632,7 +634,7 @@
               </p>
             </div>
 
-            <div class="split-visual" aria-hidden="true">
+            <div class="split-visual" data-reveal aria-hidden="true">
               <div class="spec">
                 <div class="spec-head">
                   <span class="spec-icon">
@@ -676,7 +678,7 @@
         </section>
 
         <section class="band band-dark" id="en-language">
-          <div class="wrap lang-wrap">
+          <div class="wrap lang-wrap" data-reveal>
             <h2 data-copy="lang.title">Arabic and English</h2>
             <p class="lang-copy" data-copy="lang.body" data-claim="c-arabic">
               Arabic and English, right-to-left and left-to-right, both first-class.
@@ -690,7 +692,7 @@
 
         <section class="band band-light" id="en-pricing">
           <div class="wrap">
-            <div class="price-card">
+            <div class="price-card" data-reveal>
               <span class="price-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M20.6 13.4L11 3.8 3.8 11l9.6 9.6a2 2 0 0 0 2.8 0l4.4-4.4a2 2 0 0 0 0-2.8z" />

@@ -74,10 +74,25 @@ svg {
 .masthead {
   position: relative;
   overflow: hidden;
+  padding-top: 82px;
+  scroll-margin-block-start: 96px;
   background:
     radial-gradient(760px 430px at 84% -6%, rgb(34 211 238 / 18%), transparent 62%),
     radial-gradient(860px 520px at 4% 8%, rgb(37 99 235 / 32%), transparent 60%),
     linear-gradient(180deg, #050d1c 0%, #07162a 62%, #050d1c 100%);
+}
+
+.masthead::before {
+  content: '';
+  position: absolute;
+  inset-block-start: -16%;
+  inset-inline-end: -10%;
+  width: min(760px, 74vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(34 211 238 / 15%), transparent 66%);
+  transform: translate3d(0, var(--ambient-shift, 0px), 0);
+  pointer-events: none;
 }
 
 .masthead::after {
@@ -94,13 +109,52 @@ svg {
 }
 
 .site-head {
-  position: relative;
-  z-index: 3;
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 30;
+  width: 100%;
+  padding-inline: max(24px, calc((100% - var(--wrap)) / 2));
   display: flex;
   align-items: center;
   gap: 30px;
   min-height: 82px;
   border-bottom: 1px solid rgb(148 196 255 / 10%);
+  background: transparent;
+  transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+html.is-scrolled .site-head {
+  border-bottom-color: rgb(148 196 255 / 16%);
+  background: rgb(5 13 28 / 84%);
+  box-shadow: 0 14px 32px -24px rgb(0 0 0 / 90%);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* A 2px scroll accent sits on the bar's own bottom edge, so the fixed header
+   reads as one full-bleed surface rather than a floating strip. */
+.site-head::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--blue), var(--cyan));
+  transform: scaleX(var(--scroll-progress, 0));
+  transform-origin: left;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+[dir='rtl'] .site-head::after {
+  transform-origin: right;
+}
+
+html.is-scrolled .site-head::after {
+  opacity: 1;
 }
 
 .brand {
@@ -138,14 +192,33 @@ svg {
 }
 
 .site-nav a {
+  position: relative;
   color: rgb(226 238 255 / 70%);
   text-decoration: none;
   padding-block: 6px;
   transition: color 0.16s ease;
 }
 
-.site-nav a:hover {
+.site-nav a::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.18s ease;
+}
+
+.site-nav a:hover,
+.site-nav a:focus-visible {
   color: #ffffff;
+}
+
+.site-nav a:hover::after,
+.site-nav a:focus-visible::after {
+  transform: scaleX(1);
 }
 
 .head-actions {
@@ -332,6 +405,18 @@ svg {
   width: 100%;
   max-width: 530px;
   justify-self: end;
+  transform: translate3d(0, var(--hero-shift, 0px), 0);
+}
+
+.hero-visual::before {
+  content: '';
+  position: absolute;
+  inset: -22% -16% -16%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 55% 45%, rgb(34 211 238 / 18%), transparent 68%);
+  transform: translate3d(0, calc(var(--hero-shift, 0px) * -0.6), 0);
+  pointer-events: none;
 }
 
 .mock {
@@ -342,6 +427,19 @@ svg {
   box-shadow:
     0 44px 90px -38px rgb(0 0 0 / 90%),
     inset 0 1px 0 rgb(255 255 255 / 6%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mock {
+    transition: transform 0.35s ease, box-shadow 0.35s ease;
+  }
+
+  .hero-visual:hover .mock {
+    transform: translateY(-6px);
+    box-shadow:
+      0 60px 110px -46px rgb(0 0 0 / 95%),
+      inset 0 1px 0 rgb(255 255 255 / 8%);
+  }
 }
 
 .mock-top {
@@ -620,6 +718,7 @@ svg {
 
 .band {
   padding-block: clamp(64px, 8vw, 104px);
+  scroll-margin-block-start: 96px;
 }
 
 .band-light {
@@ -634,6 +733,31 @@ svg {
 .section-head {
   max-width: 760px;
   margin-bottom: clamp(30px, 4vw, 46px);
+}
+
+.section-head h2::after {
+  content: '';
+  display: block;
+  width: 68px;
+  height: 3px;
+  margin-block-start: 16px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--cyan), var(--blue));
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+[dir='rtl'] .section-head h2::after {
+  transform-origin: right;
+}
+
+.motion-ready .section-head h2::after {
+  transform: scaleX(0);
+  transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.2s;
+}
+
+.motion-ready .section-head.in-view h2::after {
+  transform: scaleX(1);
 }
 
 h2 {
@@ -658,17 +782,43 @@ h2 {
 }
 
 .feature {
+  position: relative;
   padding: 28px 26px 30px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
+}
+
+.feature::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 26px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--cyan), var(--blue));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s ease;
+}
+
+[dir='rtl'] .feature::before {
+  transform-origin: right;
 }
 
 .feature:hover {
-  transform: translateY(-3px);
-  border-color: #c9dbf0;
-  box-shadow: 0 24px 50px -34px rgb(10 30 60 / 35%);
+  transform: translateY(-8px);
+  border-color: #bfd7ee;
+  box-shadow: 0 38px 64px -40px rgb(10 30 60 / 44%);
+}
+
+.feature:hover::before {
+  transform: scaleX(1);
+}
+
+.feature:hover .feature-icon {
+  transform: translateY(-3px) scale(1.05);
 }
 
 .feature-icon {
@@ -678,6 +828,7 @@ h2 {
   height: 46px;
   margin-bottom: 20px;
   border-radius: 12px;
+  transition: transform 0.3s ease;
 }
 
 .feature-icon svg {
@@ -749,8 +900,15 @@ h2 {
   padding-top: 60px;
 }
 
+.step:hover::before {
+  transform: translateY(-2px);
+  border-color: #b7d2ec;
+  box-shadow: 0 12px 26px -16px rgb(29 78 216 / 45%);
+}
+
 .step::before {
   counter-increment: step;
+  transition: transform 0.28s ease, box-shadow 0.28s ease, border-color 0.28s ease;
   content: counter(step, decimal-leading-zero);
   position: absolute;
   top: 0;
@@ -990,14 +1148,24 @@ h2 {
 /* ---------- Pricing ---------- */
 
 .price-card {
+  position: relative;
+  overflow: hidden;
   max-width: 780px;
   margin-inline: auto;
   padding: clamp(32px, 5vw, 56px) clamp(24px, 5vw, 64px);
   border: 1px solid var(--line);
   border-radius: 22px;
-  background: linear-gradient(180deg, #ffffff, #f7fafd);
+  background:
+    radial-gradient(340px 340px at 92% 0%, rgb(34 211 238 / 11%), transparent 70%),
+    linear-gradient(180deg, #ffffff, #f7fafd);
   box-shadow: 0 30px 70px -50px rgb(10 30 60 / 40%);
+  transition: transform 0.28s ease, box-shadow 0.28s ease;
   text-align: center;
+}
+
+.price-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 42px 84px -52px rgb(10 30 60 / 48%);
 }
 
 .price-icon {
@@ -1089,12 +1257,129 @@ h2 {
   outline-color: var(--blue);
 }
 
+/* ---------- Entrance and scroll motion ---------- */
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes draw-line {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes chart-fade {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-copy > .eyebrow,
+  .hero-copy > h1,
+  .hero-copy > .hero-lead,
+  .hero-copy > .hero-actions,
+  .mock {
+    animation: rise-in 1s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .hero-copy > h1 {
+    animation-delay: 0.1s;
+  }
+
+  .hero-copy > .hero-lead {
+    animation-delay: 0.2s;
+  }
+
+  .hero-copy > .hero-actions {
+    animation-delay: 0.3s;
+  }
+
+  .mock {
+    animation-delay: 0.28s;
+  }
+
+  .mock-alert {
+    animation: alert-in 0.8s cubic-bezier(0.16, 1, 0.3, 1) 1.05s backwards;
+  }
+
+  /* The panel's own chart draws once, so the first impression is the product
+     working rather than a static illustration. */
+  .chart-line {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: draw-line 1.8s cubic-bezier(0.16, 1, 0.3, 1) 0.55s forwards;
+  }
+
+  .chart-area {
+    opacity: 0;
+    animation: chart-fade 0.9s ease 1.5s forwards;
+  }
+
+  .chart-dot {
+    opacity: 0;
+    animation: chart-fade 0.5s ease 1.95s forwards;
+  }
+
+  /* JS adds .motion-ready only when IntersectionObserver exists and the visitor
+     has not asked for reduced motion; without it every section stays visible. */
+  .motion-ready [data-reveal] {
+    opacity: 0;
+  }
+
+  /* An animation, not a transition: when it finishes, `backwards` hands the
+     transform back to the element, so hover lifts on cards still work. */
+  .motion-ready [data-reveal].in-view {
+    opacity: 1;
+    animation: reveal-in 0.95s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation-delay: calc(var(--reveal-delay, 0) * 95ms);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition: none !important;
     animation: none !important;
+  }
+
+  .feature:hover,
+  .feature:hover .feature-icon,
+  .price-card:hover,
+  .hero-visual:hover .mock,
+  .step:hover::before {
+    transform: none;
   }
 
   html {
@@ -1148,6 +1433,16 @@ h2 {
   .site-head {
     min-height: 72px;
     gap: 16px;
+    padding-inline: 20px;
+  }
+
+  .masthead {
+    padding-top: 72px;
+    scroll-margin-block-start: 84px;
+  }
+
+  .band {
+    scroll-margin-block-start: 84px;
   }
 
   .head-signin {
