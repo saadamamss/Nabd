@@ -96,9 +96,16 @@ function arabicClaimBlocks(source: string): ArabicBlock[] {
   return blocks;
 }
 
+/**
+ * The sheet carries marketing claims (`c-*`). Legal claims (`l-*`) belong on the legal pages, where
+ * `legal-copy.spec.ts` asserts the mirror-image fact: every publishable `l-*` row is written there.
+ */
 function publishableIds(): string[] {
   return [...rows.entries()]
-    .filter(([, row]) => row.status === 'evidence' || row.status === 'draft-ar')
+    .filter(
+      ([id, row]) =>
+        id.startsWith('c-') && (row.status === 'evidence' || row.status === 'draft-ar'),
+    )
     .map(([id]) => id)
     .sort();
 }
@@ -121,13 +128,17 @@ describe('one-pager copy', () => {
     expect(arabicSections).toHaveLength(sections.length);
   });
 
-  it('puts every publishable ledger claim on the sheet exactly once', () => {
+  it('puts every publishable marketing claim on the sheet exactly once', () => {
     const ids = claimsAfterMarkers(en)
       .map((claim) => claim.id)
       .sort();
 
     expect(new Set(ids).size, 'a claim is repeated').toBe(ids.length);
     expect(ids).toEqual(publishableIds());
+    expect(
+      ids.filter((id) => id.startsWith('l-')),
+      'legal claims belong on the legal pages',
+    ).toEqual([]);
   });
 
   it('writes every English claim word for word from the ledger', () => {
