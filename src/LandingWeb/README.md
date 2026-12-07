@@ -72,5 +72,25 @@ Do not add a public claim sentence without a row.
 
 ## Status
 
-Not published, and must not be: the Arabic is the owner's draft (`draft-ar` rows in the ledger), and the app has
-no host yet (the 2026-12-05 ruling). Nothing here sends a request, so it is safe to open locally.
+Not published, and must not be: the app has no host yet (the 2026-12-05 ruling). The seven Arabic cells in
+the ledger are the owner's text and stand at `evidence`. Nothing here sends a request, so it is safe to open
+locally.
+
+## Motion
+
+All of it is decoration layered on a complete static page. With reduced motion, without JS, or on a touch
+screen nothing is hidden and nothing moves.
+
+- **Heartbeat line** (`.fx-pulse`): a static ECG trace along the hero's lower edge with one bright pulse
+  travelling it. It is the signature element; keep new motion quieter than this.
+- **Live mock**: the hero chart streams a short illustrative series that always stays inside the limit
+  (`main.js`, `drawChart`). The numbers are sample UI, never a measured claim. The alert drops in after the
+  line has run for a few seconds and the second room's dot turns amber.
+- **Depth**: orbs, grid and the pulse line shift with scroll and pointer through `data-depth`-style CSS
+  variables (`--d`, `--sy`, `--mx`, `--vy`) using the `translate` property, so they never fight transforms.
+  Text never moves. Off below 768px and under reduced motion.
+- **Reveals** are CSS animations triggered by `.in-view`; headings are split into whole words at runtime
+  (never letters, so Arabic joins stay intact). Steps fill their line in order; the last circle is amber
+  because the last step is the alert.
+- Decorative nodes (`.fx`, `.blob`, `.lang-glyphs`, the chart dot) carry no text and are mirrored in both
+  language blocks, so the copy spec is unaffected.

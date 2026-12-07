@@ -28,11 +28,20 @@
     >
       <main>
         <div class="masthead" id="ar-top">
-          <header class="site-head">
+          <div class="fx" aria-hidden="true">
+            <span class="fx-orb fx-orb-a" style="--d: 0.22"></span>
+            <span class="fx-orb fx-orb-b" style="--d: 0.1"></span>
+            <svg class="fx-pulse" viewBox="0 0 1440 160" style="--d: 0.07">
+              <path class="pulse-base" pathLength="3000" d="M0 110 H170 q10 -10 20 0 H235 L245 122 L262 28 L280 138 L292 110 H330 q16 -18 32 0 H600 L610 122 L627 40 L645 138 L657 110 H700 q10 -10 20 0 H980 L990 122 L1007 24 L1025 138 L1037 110 H1075 q16 -18 32 0 H1440" />
+              <path class="pulse-run" pathLength="3000" d="M0 110 H170 q10 -10 20 0 H235 L245 122 L262 28 L280 138 L292 110 H330 q16 -18 32 0 H600 L610 122 L627 40 L645 138 L657 110 H700 q10 -10 20 0 H980 L990 122 L1007 24 L1025 138 L1037 110 H1075 q16 -18 32 0 H1440" />
+            </svg>
+          </div>
+
+          <header class="site-head wrap">
             <a class="brand" href="#ar-top" aria-label="نبض">
               <span class="brand-mark" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 12h4l2.4-6 4.2 12L16 12h5" />
+                  <path d="M3 12h4l2.4-6 4.2 12L16 12h5" pathLength="1" />
                 </svg>
               </span>
               <span class="brand-name" data-copy="brand">نبض</span>
@@ -84,13 +93,13 @@
               </div>
             </div>
 
-            <div class="hero-visual" aria-hidden="true">
+            <div class="hero-visual" data-tilt aria-hidden="true">
               <div class="mock">
                 <div class="mock-top">
                   <span class="mock-brand">
                     <span class="mock-pulse" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M3 12h4l2.4-6 4.2 12L16 12h5" />
+                        <path d="M3 12h4l2.4-6 4.2 12L16 12h5" pathLength="1" />
                       </svg>
                     </span>
                     نبض
@@ -106,7 +115,7 @@
                   <div class="mock-kpis">
                     <div class="kpi">
                       <span class="kpi-label">الحرارة</span>
-                      <span class="kpi-value"><bdi class="num" dir="ltr">−18.4&nbsp;<span class="kpi-unit">°C</span></bdi></span>
+                      <span class="kpi-value"><bdi class="num" dir="ltr"><span data-live-temp>−18.4</span>&nbsp;<span class="kpi-unit">°C</span></bdi></span>
                       <span class="kpi-meta is-ok">داخل الحد</span>
                     </div>
                     <div class="kpi">
@@ -117,6 +126,7 @@
                   </div>
 
                   <div class="mock-chart">
+                    <div class="chart-plot">
                     <svg viewBox="0 0 420 130" preserveAspectRatio="none">
                       <defs>
                         <linearGradient id="ar-fill" x1="0" y1="0" x2="0" y2="1">
@@ -139,21 +149,21 @@
                         stroke-dasharray="5 6"
                         opacity="0.55"
                       />
-                      <path
+                      <path class="chart-area"
                         d="M0 96 L40 92 L80 98 L120 78 L160 84 L200 66 L240 74 L280 52 L320 60 L360 47 L400 53 L420 45 L420 130 L0 130 Z"
-                        class="chart-area" fill="url(#ar-fill)"
+                        fill="url(#ar-fill)"
                       />
-                      <path
+                      <path class="chart-line"
                         d="M0 96 L40 92 L80 98 L120 78 L160 84 L200 66 L240 74 L280 52 L320 60 L360 47 L400 53 L420 45"
-                        class="chart-line" pathLength="1"
                         fill="none"
                         stroke="#22d3ee"
                         stroke-width="2.4"
                         stroke-linecap="round"
                         stroke-linejoin="round"
                       />
-                      <circle class="chart-dot" cx="420" cy="45" r="4" fill="#22d3ee" />
-                    </svg>
+                      </svg>
+                    <span class="chart-dot"></span>
+                    </div>
                     <span class="chart-tag">الحد <bdi dir="ltr">−15°</bdi></span>
                   </div>
 
@@ -161,12 +171,12 @@
                     <div class="mock-row">
                       <span class="row-dot is-ok"></span>
                       <span>غرفة التبريد 1</span>
-                      <span class="row-val num">−18.2 °C</span>
+                      <span class="row-val num" data-live-row="0">−18.2 °C</span>
                     </div>
                     <div class="mock-row">
                       <span class="row-dot is-ok"></span>
                       <span>غرفة التبريد 2</span>
-                      <span class="row-val num">−17.9 °C</span>
+                      <span class="row-val num" data-live-row="1">−17.9 °C</span>
                     </div>
                   </div>
                 </div>
@@ -229,7 +239,7 @@
                 <span class="feature-icon icon-teal" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                    <path d="M9 12l2 2 4-4" />
+                    <path class="draw-check" pathLength="1" d="M9 12l2 2 4-4" />
                   </svg>
                 </span>
                 <h3 data-copy="features.isolation.title">مساحة معزولة</h3>
@@ -247,7 +257,7 @@
               <h2 data-copy="how.title">كيف يعمل</h2>
             </div>
 
-            <ol class="steps">
+            <ol class="steps" data-sequence>
               <li class="step" data-reveal>
                 <h3 data-copy="how.step1.title">أنشئ مساحة العمل</h3>
                 <p data-copy="how.step1.body">ابدأ ببريدك الإلكتروني.</p>
@@ -268,7 +278,9 @@
           </div>
         </section>
 
-        <section class="band band-light" id="ar-model">
+        <section class="band band-light" data-parallax id="ar-model">
+          <span class="blob blob-a" aria-hidden="true" style="--d: -0.14"></span>
+          <span class="blob blob-b" aria-hidden="true" style="--d: 0.1"></span>
           <div class="wrap split">
             <div class="split-copy" data-reveal>
               <h2 data-copy="model.title">لأي أصل</h2>
@@ -278,7 +290,7 @@
               </p>
             </div>
 
-            <div class="split-visual" data-reveal aria-hidden="true">
+            <div class="split-visual" data-reveal data-tilt aria-hidden="true">
               <div class="spec">
                 <div class="spec-head">
                   <span class="spec-icon">
@@ -321,7 +333,8 @@
           </div>
         </section>
 
-        <section class="band band-dark" id="ar-language">
+        <section class="band band-dark" data-parallax id="ar-language">
+        <div class="lang-glyphs" aria-hidden="true"><span>ن</span><span>N</span></div>
           <div class="wrap lang-wrap" data-reveal>
             <h2 data-copy="lang.title">العربية والإنجليزية</h2>
             <p class="lang-copy" data-copy="lang.body" data-claim="c-arabic">
@@ -357,7 +370,7 @@
           <span class="foot-brand">
             <span class="brand-mark" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3 12h4l2.4-6 4.2 12L16 12h5" />
+                <path d="M3 12h4l2.4-6 4.2 12L16 12h5" pathLength="1" />
               </svg>
             </span>
             <span>نبض</span>
@@ -382,11 +395,20 @@
     >
       <main>
         <div class="masthead" id="en-top">
-          <header class="site-head">
+          <div class="fx" aria-hidden="true">
+            <span class="fx-orb fx-orb-a" style="--d: 0.22"></span>
+            <span class="fx-orb fx-orb-b" style="--d: 0.1"></span>
+            <svg class="fx-pulse" viewBox="0 0 1440 160" style="--d: 0.07">
+              <path class="pulse-base" pathLength="3000" d="M0 110 H170 q10 -10 20 0 H235 L245 122 L262 28 L280 138 L292 110 H330 q16 -18 32 0 H600 L610 122 L627 40 L645 138 L657 110 H700 q10 -10 20 0 H980 L990 122 L1007 24 L1025 138 L1037 110 H1075 q16 -18 32 0 H1440" />
+              <path class="pulse-run" pathLength="3000" d="M0 110 H170 q10 -10 20 0 H235 L245 122 L262 28 L280 138 L292 110 H330 q16 -18 32 0 H600 L610 122 L627 40 L645 138 L657 110 H700 q10 -10 20 0 H980 L990 122 L1007 24 L1025 138 L1037 110 H1075 q16 -18 32 0 H1440" />
+            </svg>
+          </div>
+
+          <header class="site-head wrap">
             <a class="brand" href="#en-top" aria-label="Nabd">
               <span class="brand-mark" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 12h4l2.4-6 4.2 12L16 12h5" />
+                  <path d="M3 12h4l2.4-6 4.2 12L16 12h5" pathLength="1" />
                 </svg>
               </span>
               <span class="brand-name" data-copy="brand">Nabd</span>
@@ -438,13 +460,13 @@
               </div>
             </div>
 
-            <div class="hero-visual" aria-hidden="true">
+            <div class="hero-visual" data-tilt aria-hidden="true">
               <div class="mock">
                 <div class="mock-top">
                   <span class="mock-brand">
                     <span class="mock-pulse" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M3 12h4l2.4-6 4.2 12L16 12h5" />
+                        <path d="M3 12h4l2.4-6 4.2 12L16 12h5" pathLength="1" />
                       </svg>
                     </span>
                     Nabd
@@ -460,7 +482,7 @@
                   <div class="mock-kpis">
                     <div class="kpi">
                       <span class="kpi-label">Temperature</span>
-                      <span class="kpi-value"><bdi class="num" dir="ltr">−18.4&nbsp;<span class="kpi-unit">°C</span></bdi></span>
+                      <span class="kpi-value"><bdi class="num" dir="ltr"><span data-live-temp>−18.4</span>&nbsp;<span class="kpi-unit">°C</span></bdi></span>
                       <span class="kpi-meta is-ok">Within limits</span>
                     </div>
                     <div class="kpi">
@@ -471,6 +493,7 @@
                   </div>
 
                   <div class="mock-chart">
+                    <div class="chart-plot">
                     <svg viewBox="0 0 420 130" preserveAspectRatio="none">
                       <defs>
                         <linearGradient id="en-fill" x1="0" y1="0" x2="0" y2="1">
@@ -493,21 +516,21 @@
                         stroke-dasharray="5 6"
                         opacity="0.55"
                       />
-                      <path
+                      <path class="chart-area"
                         d="M0 96 L40 92 L80 98 L120 78 L160 84 L200 66 L240 74 L280 52 L320 60 L360 47 L400 53 L420 45 L420 130 L0 130 Z"
-                        class="chart-area" fill="url(#en-fill)"
+                        fill="url(#en-fill)"
                       />
-                      <path
+                      <path class="chart-line"
                         d="M0 96 L40 92 L80 98 L120 78 L160 84 L200 66 L240 74 L280 52 L320 60 L360 47 L400 53 L420 45"
-                        class="chart-line" pathLength="1"
                         fill="none"
                         stroke="#22d3ee"
                         stroke-width="2.4"
                         stroke-linecap="round"
                         stroke-linejoin="round"
                       />
-                      <circle class="chart-dot" cx="420" cy="45" r="4" fill="#22d3ee" />
-                    </svg>
+                      </svg>
+                    <span class="chart-dot"></span>
+                    </div>
                     <span class="chart-tag">Limit <bdi dir="ltr">−15°</bdi></span>
                   </div>
 
@@ -515,12 +538,12 @@
                     <div class="mock-row">
                       <span class="row-dot is-ok"></span>
                       <span>Cold room 1</span>
-                      <span class="row-val num">−18.2 °C</span>
+                      <span class="row-val num" data-live-row="0">−18.2 °C</span>
                     </div>
                     <div class="mock-row">
                       <span class="row-dot is-ok"></span>
                       <span>Cold room 2</span>
-                      <span class="row-val num">−17.9 °C</span>
+                      <span class="row-val num" data-live-row="1">−17.9 °C</span>
                     </div>
                   </div>
                 </div>
@@ -584,7 +607,7 @@
                 <span class="feature-icon icon-teal" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                    <path d="M9 12l2 2 4-4" />
+                    <path class="draw-check" pathLength="1" d="M9 12l2 2 4-4" />
                   </svg>
                 </span>
                 <h3 data-copy="features.isolation.title">A separate workspace</h3>
@@ -602,7 +625,7 @@
               <h2 data-copy="how.title">How it works</h2>
             </div>
 
-            <ol class="steps">
+            <ol class="steps" data-sequence>
               <li class="step" data-reveal>
                 <h3 data-copy="how.step1.title">Create your workspace</h3>
                 <p data-copy="how.step1.body">Start with your email address.</p>
@@ -623,7 +646,9 @@
           </div>
         </section>
 
-        <section class="band band-light" id="en-model">
+        <section class="band band-light" data-parallax id="en-model">
+          <span class="blob blob-a" aria-hidden="true" style="--d: -0.14"></span>
+          <span class="blob blob-b" aria-hidden="true" style="--d: 0.1"></span>
           <div class="wrap split">
             <div class="split-copy" data-reveal>
               <h2 data-copy="model.title">Any asset</h2>
@@ -634,7 +659,7 @@
               </p>
             </div>
 
-            <div class="split-visual" data-reveal aria-hidden="true">
+            <div class="split-visual" data-reveal data-tilt aria-hidden="true">
               <div class="spec">
                 <div class="spec-head">
                   <span class="spec-icon">
@@ -677,7 +702,8 @@
           </div>
         </section>
 
-        <section class="band band-dark" id="en-language">
+        <section class="band band-dark" data-parallax id="en-language">
+        <div class="lang-glyphs" aria-hidden="true"><span>ن</span><span>N</span></div>
           <div class="wrap lang-wrap" data-reveal>
             <h2 data-copy="lang.title">Arabic and English</h2>
             <p class="lang-copy" data-copy="lang.body" data-claim="c-arabic">
@@ -713,7 +739,7 @@
           <span class="foot-brand">
             <span class="brand-mark" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3 12h4l2.4-6 4.2 12L16 12h5" />
+                <path d="M3 12h4l2.4-6 4.2 12L16 12h5" pathLength="1" />
               </svg>
             </span>
             <span>Nabd</span>
