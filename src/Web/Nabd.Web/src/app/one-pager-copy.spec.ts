@@ -156,10 +156,9 @@ describe('one-pager copy', () => {
     }
   });
 
-  it('keeps the Arabic file a labelled, line-by-line worksheet', () => {
-    expect(ar).toMatch(/بانتظار تعديل المالك/);
-    expect(ar).toMatch(/awaiting the owner's edit/i);
-    expect(ar).toMatch(/مسودة/);
+  it('keeps the Arabic file a labelled, line-by-line owner-reviewed worksheet', () => {
+    expect(ar).toMatch(/نسخة مراجعة من المالك/);
+    expect(ar).toMatch(/Owner-reviewed copy/i);
 
     const lines = ar
       .split('\n')
