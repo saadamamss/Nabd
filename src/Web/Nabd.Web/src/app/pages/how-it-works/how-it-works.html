@@ -1,0 +1,174 @@
+<div class="guide">
+  <header class="guide-top">
+    <a class="brand" routerLink="/" [attr.aria-label]="'app.name' | transloco">
+      <span class="brand-mark" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3 12h4l2.5-6 4 12 2.5-6H21" />
+        </svg>
+      </span>
+      <span class="brand-name">{{ 'app.name' | transloco }}</span>
+    </a>
+
+    <div class="top-actions">
+      <button
+        type="button"
+        class="locale-toggle"
+        [attr.aria-label]="'common.language' | transloco"
+        (click)="locale.toggle()"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z" />
+          <path d="M3 12h18" />
+          <path d="M12 3c2.8 3.2 2.8 14.8 0 18" />
+        </svg>
+        {{ 'locale.switchTo' | transloco }}
+      </button>
+      @if (!auth.isAuthenticated()) {
+        <a class="top-link" routerLink="/login">{{ 'guide.signIn' | transloco }}</a>
+      }
+    </div>
+  </header>
+
+  <main class="guide-main">
+    <section class="hero" aria-labelledby="guide-title">
+      <h1 id="guide-title">{{ 'guide.title' | transloco }}</h1>
+      <p class="lede">{{ 'guide.lede' | transloco }}</p>
+      <div class="cta">
+        <a class="cta-btn is-primary" routerLink="/signup">{{ 'guide.cta' | transloco }}</a>
+        @if (!auth.isAuthenticated()) {
+          <a class="cta-btn" routerLink="/login">{{ 'guide.signIn' | transloco }}</a>
+        }
+      </div>
+    </section>
+
+    <section class="concept" aria-labelledby="concept-title">
+      <div class="section-head">
+        <h2 id="concept-title">{{ 'guide.concept.title' | transloco }}</h2>
+        <p class="section-lede">{{ 'guide.concept.lede' | transloco }}</p>
+      </div>
+
+      <ol class="steps">
+        @for (step of steps; track step) {
+          <li class="step">
+            <span class="step-number" aria-hidden="true">{{ $index + 1 }}</span>
+            <h3>{{ ('guide.concept.' + step + '.title') | transloco }}</h3>
+            <p>{{ ('guide.concept.' + step + '.body') | transloco }}</p>
+          </li>
+        }
+      </ol>
+    </section>
+
+    <section class="walkthrough" aria-labelledby="walkthrough-title">
+      <div class="section-head">
+        <h2 id="walkthrough-title">{{ 'guide.walkthrough.title' | transloco }}</h2>
+        <p class="section-lede">{{ 'guide.walkthrough.lede' | transloco }}</p>
+        <p class="walkthrough-signup">{{ 'guide.walkthrough.signup' | transloco }}</p>
+      </div>
+
+      <ol class="walkthrough-list">
+        @for (step of walkthrough; track step.key; let i = $index) {
+          <li class="walkthrough-step">
+            <div class="walkthrough-copy">
+              <span class="step-number" aria-hidden="true">{{ i + 1 }}</span>
+              <h3>{{ ('guide.walkthrough.' + step.key + '.title') | transloco }}</h3>
+              <p>{{ ('guide.walkthrough.' + step.key + '.body') | transloco }}</p>
+            </div>
+
+            <figure class="shot">
+              <img
+                [src]="'/guide/' + step.image"
+                [attr.alt]="('guide.walkthrough.' + step.key + '.alt') | transloco"
+                width="1440"
+                height="900"
+                loading="lazy"
+              />
+              <figcaption>{{ ('guide.walkthrough.' + step.key + '.caption') | transloco }}</figcaption>
+            </figure>
+          </li>
+        }
+      </ol>
+    </section>
+
+    <section class="kit" aria-labelledby="kit-title">
+      <div class="section-head">
+        <h2 id="kit-title">{{ 'guide.kit.title' | transloco }}</h2>
+        <p class="section-lede">{{ 'guide.kit.lede' | transloco }}</p>
+        <p class="kit-scope" role="note">{{ 'guide.kit.scope' | transloco }}</p>
+      </div>
+
+      <div class="kit-grid">
+        <div class="kit-card">
+          <h3>{{ 'guide.kit.boxTitle' | transloco }}</h3>
+          <ul class="kit-list">
+            @for (item of kitBox; track item) {
+              <li>{{ ('guide.kit.box.' + item) | transloco }}</li>
+            }
+          </ul>
+        </div>
+
+        <div class="kit-card">
+          <h3>{{ 'guide.kit.sessionTitle' | transloco }}</h3>
+          <ol class="kit-steps">
+            @for (step of kitSteps; track step) {
+              <li>{{ ('guide.kit.session.' + step) | transloco }}</li>
+            }
+          </ol>
+        </div>
+      </div>
+
+      <h3 class="kit-fixes-title">{{ 'guide.kit.troubleTitle' | transloco }}</h3>
+      <div class="kit-fixes">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'guide.kit.symptom' | transloco }}</th>
+              <th scope="col">{{ 'guide.kit.firstMove' | transloco }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (fix of kitFixes; track fix) {
+              <tr>
+                <td>{{ ('guide.kit.' + fix + '.symptom') | transloco }}</td>
+                <td>{{ ('guide.kit.' + fix + '.fix') | transloco }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="faq" aria-labelledby="faq-title">
+      <div class="section-head">
+        <h2 id="faq-title">{{ 'guide.faq.title' | transloco }}</h2>
+        <p class="section-lede">{{ 'guide.faq.lede' | transloco }}</p>
+      </div>
+
+      <div class="faq-list">
+        @for (item of faqs; track item) {
+          <details class="faq-item">
+            <summary>{{ ('guide.faq.' + item + '.q') | transloco }}</summary>
+            <p>{{ ('guide.faq.' + item + '.a') | transloco }}</p>
+          </details>
+        }
+      </div>
+    </section>
+  </main>
+
+  <footer class="guide-foot">
+    <span>{{ 'app.tagline' | transloco }}</span>
+  </footer>
+</div>

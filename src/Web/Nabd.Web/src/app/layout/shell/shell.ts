@@ -80,6 +80,15 @@ export class Shell implements OnInit {
       icons: ['M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 7.5-2.5 7.5h17S18 15 18 8.5Z', 'M13.7 19.5a2 2 0 0 1-3.4 0'],
     },
     {
+      // P7 spec 03: customer education, not a workspace function — tenant only,
+      // because a staff console has no customer workspace to explain and the
+      // four-item staff rail is a pinned fact.
+      path: '/how-it-works',
+      key: 'nav.howItWorks',
+      tenantOnly: true,
+      icons: ['M12 6.5c-2.4-2-6-2.5-8.5-1.5v12c2.5-1 6.1-.5 8.5 1.5', 'M12 6.5c2.4-2 6-2.5 8.5-1.5v12c-2.5-1-6.1-.5-8.5 1.5', 'M12 6.5v12.5'],
+    },
+    {
       path: '/settings',
       key: 'nav.settings',
       tenantOnly: true,

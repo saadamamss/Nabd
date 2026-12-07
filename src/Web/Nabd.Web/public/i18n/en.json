@@ -234,7 +234,8 @@
     "platform": "Platform",
     "platformUsers": "Platform users",
     "platformAdmins": "Platform admins",
-    "platformSettings": "Platform settings"
+    "platformSettings": "Platform settings",
+    "howItWorks": "How it works"
   },
   "dashboard": {
     "title": "Live status",
@@ -579,5 +580,161 @@
     "displayNameRequired": "Enter your name.",
     "emailRequired": "Enter your email address.",
     "passwordTooShort": "Use at least 8 characters."
+  },
+  "guide": {
+    "title": "How Nabd works",
+    "lede": "From an empty workspace to a working monitor, in three steps.",
+    "signIn": "Sign in",
+    "cta": "Start free",
+    "link": "How it works",
+    "concept": {
+      "title": "The idea",
+      "lede": "Nabd watches what you keep cold. You tell it what normal looks like; it tells you when something isn't.",
+      "monitor": {
+        "title": "Add what you monitor",
+        "body": "Create an asset — the cold room, fridge or tank you care about — then add the device that reports from it. A template fills in the usual measurements and safe limits, so you don't start from a blank page."
+      },
+      "thresholds": {
+        "title": "Set the limits that matter",
+        "body": "Every reading is compared with a limit. Choose the safe range, and how long a reading may stay outside it before you are told. A door open for a moment is not an alert; a failing compressor is."
+      },
+      "visibility": {
+        "title": "See everything in one place",
+        "body": "The overview shows how every asset is doing right now. History shows the last hour, day, week or month. Alerts keep the record of what went wrong, and when."
+      }
+    },
+    "walkthrough": {
+      "title": "Step by step",
+      "lede": "What to click, and what should appear.",
+      "signup": "New here? Start with a workspace — we don't send a verification email, so you can sign in immediately.",
+      "asset": {
+        "title": "Add your asset",
+        "body": "Open Assets and choose Add asset. Name the cold room, pick the template that fits it — the cold-room template already carries its usual limits — then choose Create asset.",
+        "alt": "The Add asset form with a template chosen",
+        "caption": "Assets → Add asset"
+      },
+      "device": {
+        "title": "Add a device",
+        "body": "Open the asset's Devices and choose Add device. Name it, then choose Create device. The asset now has a sensor that reports to it.",
+        "alt": "The Add device form inside an asset",
+        "caption": "Assets → Devices → Add device"
+      },
+      "token": {
+        "title": "Keep the token",
+        "body": "The token appears once, in the Copy this token now dialog. Copy it and store it safely: if you lose it, issue a new one — the old one stops working immediately.",
+        "alt": "The dialog that shows a device token once",
+        "caption": "The token dialog"
+      },
+      "rule": {
+        "title": "Set the limit",
+        "body": "Open the device's Rules. The template already created a temperature rule — open it and set the range you need, and how many seconds a reading may stay outside it. Use Cooldown (minutes) to set how soon the same problem can alert again.",
+        "alt": "The rules page with a temperature rule",
+        "caption": "Devices → Rules"
+      },
+      "reading": {
+        "title": "Watch the first reading",
+        "body": "Open Overview. As soon as the device reports, its card turns Healthy and shows how recently the reading arrived. A Healthy state means the reading is inside its limits.",
+        "alt": "The overview with asset cards reporting seconds ago",
+        "caption": "Overview"
+      },
+      "alert": {
+        "title": "Open the alert",
+        "body": "When a reading stays outside its range for the duration you set, Alerts shows an open alert with the reading, the time and the rule that fired. Acknowledge it when someone is on it, and resolve it when the problem is fixed.",
+        "alt": "The alert list with open alerts",
+        "caption": "Alerts"
+      },
+      "history": {
+        "title": "Read the history",
+        "body": "Open the asset's History to see every reading over the last hour, 24 hours, 7 days or 30 days — or a custom range. The chart keeps the gap where a device went silent.",
+        "alt": "The history chart for temperature with the 24-hour range selected",
+        "caption": "Assets → History"
+      }
+    },
+    "kit": {
+      "title": "The Starter Kit",
+      "lede": "A small board and a waterproof temperature probe. It reports to the same workspace as your other devices, so the same limits and alerts apply.",
+      "scope": "The Starter Kit is set up with you during the pilot. These are the steps of that session — the kit is not self-serve yet.",
+      "boxTitle": "What is in the box",
+      "box": {
+        "board": "A small Wi-Fi board",
+        "probe": "A waterproof temperature probe",
+        "wires": "A resistor, a small board for the connections, and wires",
+        "power": "A USB power supply"
+      },
+      "sessionTitle": "What happens in the setup session",
+      "session": {
+        "device": "We create the asset and its device in your workspace, and you copy the token — it is shown once.",
+        "wire": "We connect the probe to the board, following the kit's wiring card.",
+        "configure": "We power the board, join it to your Wi-Fi, and give it the device token.",
+        "reading": "The first reading appears on Overview. Its history and alerts then work like any other device's."
+      },
+      "troubleTitle": "If something does not work",
+      "symptom": "What you see",
+      "firstMove": "First move",
+      "nolight": {
+        "symptom": "The board shows no light",
+        "fix": "Check the USB cable and the power supply; try another socket."
+      },
+      "noreading": {
+        "symptom": "No reading appears after setup",
+        "fix": "Confirm the device is using the token you copied. If a new token was issued, the old one stops working immediately."
+      },
+      "offline": {
+        "symptom": "The device shows Offline",
+        "fix": "Check its power and Wi-Fi. Readings resume when it reconnects, and the gap stays visible in history."
+      }
+    },
+    "faq": {
+      "title": "Frequently asked questions",
+      "lede": "Short answers about what Nabd does today.",
+      "alert": {
+        "q": "What counts as an alert?",
+        "a": "An alert opens when a reading stays outside the range you set for longer than the duration you chose. It keeps the reading, the time, and the rule that fired."
+      },
+      "delay": {
+        "q": "Why didn't it alert the moment the temperature rose?",
+        "a": "Because a short excursion is not a failure. You decide how long a reading may stay outside its range before Nabd alerts: a door left open for a moment can pass without a false alarm, while a compressor that keeps failing does not."
+      },
+      "offline": {
+        "q": "What does “offline” mean?",
+        "a": "The device has sent no reading for the number of minutes set in its offline guard. Every device has one from the moment it is created, and you can tune it for each device."
+      },
+      "assetDevice": {
+        "q": "What is an asset, and what is a device?",
+        "a": "An asset is the place you care about — a cold room, a fridge, a tank. A device is the sensor that reports from it. One asset can have more than one device."
+      },
+      "history": {
+        "q": "How far back can I look?",
+        "a": "History shows the last hour, 24 hours, 7 days or 30 days, and you can choose a custom range."
+      },
+      "hardware": {
+        "q": "Do I need special hardware?",
+        "a": "For live readings, yes: a sensor that reports a measurement to your workspace. The Starter Kit is the hardware we support, and we set it up with you during the pilot."
+      },
+      "phone": {
+        "q": "Can I use it on my phone?",
+        "a": "Yes. Nabd runs in a modern web browser on a phone, tablet or laptop. There is nothing to install."
+      },
+      "languages": {
+        "q": "Does it work in Arabic?",
+        "a": "Yes. The interface is available in Arabic and English, and Arabic switches the layout to right-to-left."
+      },
+      "people": {
+        "q": "Can my team use the same workspace?",
+        "a": "Yes. A workspace admin can add people and give each one a role. A viewer can see everything and acknowledge alerts, but cannot change assets, rules, devices or people."
+      },
+      "token": {
+        "q": "What if I lose a device's token?",
+        "a": "The token is shown once. If it is lost, issue a new one for that device: the old token stops working immediately, and the device must be set up with the new one. A revoked device cannot be restored — add a new device instead."
+      },
+      "notifications": {
+        "q": "How will I be told about an alert?",
+        "a": "Link your Telegram in Settings to receive alerts in that chat. Email alerts are configured for the whole workspace and sent to every member; a per-person email switch does not exist in this version."
+      },
+      "verification": {
+        "q": "Do I need to confirm my email?",
+        "a": "No. We don't send a verification email, so a new workspace can sign in immediately."
+      }
+    }
   }
 }
