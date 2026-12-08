@@ -1,0 +1,25 @@
+PH pid=120422 rss_start=57324 kB
+consumer shards subscribed: 4/4 — fleet may fly
+authz door probe   : allow
+fleet up: 12 processes × 10 devices = 120 devices for 600s (slow group dup=1, broker 172.18.0.2:1883, grid anchored at epoch 1796226587.744370997)
+fleet stopped
+
+=== stored + dup + latency (window 2026-12-02T17:49:47+02:00 → 2026-12-02T17:59:47+02:00) ===
+
+=== raw_rejects + rejection counters ===
+
+=== RESULT — Sustained run ===
+window            : 2026-12-02T17:49:47+02:00 → 2026-12-02T17:59:47+02:00 (600 s)
+published copies  : 1543866   (PUBACKed ledger lines; slow group dup included)
+published unique  : 1543866
+stored            : 941242
+dup rows          : 0   (count(*) - count(DISTINCT id-key) = 0 expected)
+lost unique       : 602624
+rows/s stored     : 1569
+latency p50/p95/p99 (s): 1.173722 / 1.947224 / 2.6522206699999997
+raw_rejects rows  : 0
+health/ready      : {"status":"degraded","note":"P0 skeleton — readiness checks (db/queue/broker) arrive with the compose services (08 §6)","version":"0.1.0-p0","rejected":{}}
+drain tail         : 1520 rows in [END, END+31) (stragglers, bounded by the aggregate window)
+stored total       : 942762 (window 941242 + tail 1520)
+sustained rate     : 1571.3 rows/s ((window+tail)/flight, flight = 600 s)
+REFEREE VERDICT    : FAIL — 1571.3 < 2,000 rows/s (NFR-01)

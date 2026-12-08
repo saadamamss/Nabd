@@ -1,0 +1,23 @@
+fleet up seen at 2026-12-04T00:19:24Z (epoch 1796343564)
+=== storm 500x15 history on the writing tenant — start 2026-12-04T00:20:25Z (fleet up +61 s) ===
+tenant 2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e
+storm history exit 124 after 300 s — end 2026-12-04T00:25:25Z
+=== storm 500x15 status on the writing tenant — start 2026-12-04T00:25:30Z (fleet up +366 s) ===
+tenant 2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e
+door    GET /api/v1/assets/status
+sample  500 requests · 15 concurrent · 2.22 s · 226 req/s · failures 0
+p50 52 ms · p95 81 ms · p99 501 ms · max 516 ms · body 16289 B
+storm status exit 0 after 2 s — end 2026-12-04T00:25:32Z
+sampler rows: 250
+=== diagnostic: history 30x10 on the writing tenant — start 2026-12-04T00:25:53Z (fleet still up) ===
+door    GET /api/v1/assets/54b8922b-915a-4fa2-a3a8-7df015dddee5/history?channel=temperature
+range   2026-11-04T00:25:54Z → 2026-12-04T00:25:54Z  (30.0 d)
+sample  30 requests · 10 concurrent · 33.97 s · 1 req/s · failures 0
+p50 6899 ms · p95 23414 ms · p99 23429 ms · max 23429 ms · body 79153 B
+diagnostic exit 0 at 2026-12-04T00:26:28Z
+=== bounded history storm 45x15 on the writing tenant (completes inside the fleet window) — start 2026-12-04T00:26:51Z ===
+door    GET /api/v1/assets/54b8922b-915a-4fa2-a3a8-7df015dddee5/history?channel=temperature
+range   2026-11-04T00:26:51Z → 2026-12-04T00:26:51Z  (30.0 d)
+sample  45 requests · 15 concurrent · 44.82 s · 1 req/s · failures 0
+p50 12892 ms · p95 22711 ms · p99 26411 ms · max 26411 ms · body 79153 B
+bounded history exit 0 at 2026-12-04T00:27:36Z

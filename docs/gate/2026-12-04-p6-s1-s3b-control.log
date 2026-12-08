@@ -1,0 +1,5 @@
+# P6 spec 01 S3b — non-writing control after 0044+0045+0046, 500 x 10, 2026-12-04T02:40:50Z, load 2.37
+door    GET /api/v1/assets/2a081cee-951e-41bf-b457-18b70022ab16/history?channel=temperature
+range   2026-11-04T02:40:51Z → 2026-12-04T02:40:51Z  (30.0 d)
+sample  500 requests · 10 concurrent · 2.34 s · 214 req/s · failures 0
+p50 40 ms · p95 65 ms · p99 270 ms · max 291 ms · body 78983 B

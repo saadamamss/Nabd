@@ -1,0 +1,7 @@
+# P6 spec 01 S1 — the non-writing control, 500 x 10, quiet. 2026-12-04T00:35:53Z
+# tenant cd0bc3a7-7f8a-491d-9614-923470d3655d (Gate read), asset 2a081cee-951e-41bf-b457-18b70022ab16 (gate-read), last write 2026-12-02
+door    GET /api/v1/assets/2a081cee-951e-41bf-b457-18b70022ab16/history?channel=temperature
+range   2026-11-04T00:35:53Z → 2026-12-04T00:35:53Z  (30.0 d)
+sample  500 requests · 10 concurrent · 2.13 s · 234 req/s · failures 0
+p50 39 ms · p95 53 ms · p99 190 ms · max 201 ms · body 79213 B
+exit 0

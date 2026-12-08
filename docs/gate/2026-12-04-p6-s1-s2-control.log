@@ -1,0 +1,38 @@
+# P6 spec 01 S2 — the non-writing control AFTER 0043, 500 x 10, 2026-12-04T01:47:40Z
+door    GET /api/v1/assets/2a081cee-951e-41bf-b457-18b70022ab16/history?channel=temperature
+range   2026-11-04T01:47:40Z → 2026-12-04T01:47:40Z  (30.0 d)
+sample  500 requests · 10 concurrent · 15.76 s · 32 req/s · failures 0
+p50 86 ms · p95 1394 ms · p99 2009 ms · max 2673 ms · body 79099 B
+exit 0
+
+## re-run 2026-12-04T01:48:33Z — same control, machine idle
+door    GET /api/v1/assets/2a081cee-951e-41bf-b457-18b70022ab16/history?channel=temperature
+range   2026-11-04T01:48:33Z → 2026-12-04T01:48:33Z  (30.0 d)
+sample  500 requests · 10 concurrent · 15.04 s · 33 req/s · failures 0
+p50 78 ms · p95 1543 ms · p99 2127 ms · max 2358 ms · body 79099 B
+exit 0
+
+## re-run 2026-12-04T01:51:08Z — load 1.80, machine settled
+door    GET /api/v1/assets/2a081cee-951e-41bf-b457-18b70022ab16/history?channel=temperature
+range   2026-11-04T01:51:08Z → 2026-12-04T01:51:08Z  (30.0 d)
+sample  500 requests · 10 concurrent · 14.53 s · 34 req/s · failures 0
+p50 75 ms · p95 1494 ms · p99 2022 ms · max 2555 ms · body 79099 B
+exit 0
+
+## control at concurrency 1, 2026-12-04T01:51:31Z — is the 1.5 s contention or per-request?
+door    GET /api/v1/assets/2a081cee-951e-41bf-b457-18b70022ab16/history?channel=temperature
+range   2026-11-04T01:51:31Z → 2026-12-04T01:51:31Z  (30.0 d)
+sample  100 requests · 1 concurrent · 13.87 s · 7 req/s · failures 0
+p50 162 ms · p95 201 ms · p99 208 ms · max 228 ms · body 79099 B
+
+## job 1002 PAUSED, control 500x10 2026-12-04T01:51:59Z — test: is the 1-min policy the cause?
+door    GET /api/v1/assets/2a081cee-951e-41bf-b457-18b70022ab16/history?channel=temperature
+range   2026-11-04T01:51:59Z → 2026-12-04T01:51:59Z  (30.0 d)
+sample  500 requests · 10 concurrent · 2.39 s · 209 req/s · failures 0
+p50 43 ms · p95 58 ms · p99 267 ms · max 296 ms · body 79099 B
+
+## job 1002 RE-ENABLED, control 500x10 2026-12-04T01:52:24Z — does the p95 come back?
+door    GET /api/v1/assets/2a081cee-951e-41bf-b457-18b70022ab16/history?channel=temperature
+range   2026-11-04T01:52:24Z → 2026-12-04T01:52:24Z  (30.0 d)
+sample  500 requests · 10 concurrent · 2.18 s · 230 req/s · failures 0
+p50 40 ms · p95 56 ms · p99 174 ms · max 216 ms · body 79099 B

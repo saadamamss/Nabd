@@ -1,0 +1,32 @@
+# P6 spec 01 S1 — quiet capture AFTER refresh(NULL,NULL) (tail 0). env: dev rig, 2026-12-04T00:35:43Z
+
+## tail size
+0
+
+## the function itself, 3 calls
+Timing is on.
+ length 
+--------
+  85890
+(1 row)
+
+Time: 33.557 ms
+ length 
+--------
+  85890
+(1 row)
+
+Time: 10.778 ms
+ length 
+--------
+  85890
+(1 row)
+
+Time: 10.647 ms
+
+## the door, 500 x 10, writing tenant, quiet
+door    GET /api/v1/assets/54b8922b-915a-4fa2-a3a8-7df015dddee5/history?channel=temperature
+range   2026-11-04T00:35:43Z → 2026-12-04T00:35:43Z  (30.0 d)
+sample  500 requests · 10 concurrent · 2.19 s · 229 req/s · failures 0
+p50 39 ms · p95 55 ms · p99 247 ms · max 301 ms · body 79153 B
+exit 0

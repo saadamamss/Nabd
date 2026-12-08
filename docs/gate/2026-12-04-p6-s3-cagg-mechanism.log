@@ -1,0 +1,87 @@
+
+== P6 spec 03 S1 — the backdated-cagg mechanism and its cure ==
+image:  timescale/timescaledb:2.17.2-pg16
+pg:     16.6
+tsdb:   2.17.2
+utc:    2026-12-03T23:04:12Z
+
+== setup 1: extension ==
+NOTICE:  extension "timescaledb" already exists, skipping
+CREATE EXTENSION
+
+== setup 2: the 0029 shape (hypertable + hourly cagg WITH NO DATA, materialized_only=false) ==
+CREATE SCHEMA
+CREATE TABLE
+    create_hypertable     
+--------------------------
+ (1,telemetry,readings,t)
+(1 row)
+
+CREATE MATERIALIZED VIEW
+ALTER MATERIALIZED VIEW
+
+== step 1: seed the two backdated rows (2026-11-18 10:00 -> 5.0, 13:00 -> 7.0) ==
+INSERT 0 2
+
+== control: real-time read before any refresh (expect 2 buckets) ==
+ buckets |                       buckets_found                        
+---------+------------------------------------------------------------
+       2 | ["2026-11-18T10:00:00+00:00", "2026-11-18T13:00:00+00:00"]
+(1 row)
+
+
+== the spec's literal step 2 — refresh(NULL,NULL) — MEASURED: this MATERIALIZES the seeds, so it is NOT the CI RED ==
+CALL
+       watermark        
+------------------------
+ 2026-11-18 14:00:00+00
+(1 row)
+
+ buckets |                       buckets_found                        
+---------+------------------------------------------------------------
+       2 | ["2026-11-18T10:00:00+00:00", "2026-11-18T13:00:00+00:00"]
+(1 row)
+
+
+== reset: recreate the cagg WITH NO DATA (raw rows kept), then add the fleet's recent writing ==
+NOTICE:  drop cascades to table _timescaledb_internal._hyper_2_2_chunk
+DROP MATERIALIZED VIEW
+CREATE MATERIALIZED VIEW
+ALTER MATERIALIZED VIEW
+INSERT 0 1
+
+== step 2 (corrected): refresh a window that STARTS AFTER the seeds — what the policy does ==
+CALL
+       watermark        
+------------------------
+ 2026-12-04 00:00:00+00
+(1 row)
+
+
+== step 3: the fact's 7-day read (expect 0 buckets — the CI RED) ==
+ buckets | buckets_found 
+---------+---------------
+       0 | []
+(1 row)
+
+
+== step 4: materialize only the seeded window [10:00, 14:00); the watermark stays ahead ==
+CALL
+       watermark        
+------------------------
+ 2026-12-04 00:00:00+00
+(1 row)
+
+
+== step 5: read again (expect 2 buckets, total=1 each — the cure) ==
+         bucket         | min_v | max_v | avg_v | total 
+------------------------+-------+-------+-------+-------
+ 2026-11-18 10:00:00+00 |     5 |     5 |     5 |     1
+ 2026-11-18 13:00:00+00 |     7 |     7 |     7 |     1
+(2 rows)
+
+
+== verdict ==
+literal refresh(NULL,NULL): 2 buckets -> materialized; cannot produce the CI RED (spec step 2 corrected)
+watermark-ahead refresh:    0 buckets -> the CI RED, reproduced
+window materialization:     2 buckets, total=1 each -> the cure

@@ -1,0 +1,105 @@
+# G2 drill (f) — usage tenant scope (the 24 h sum must stay per tenant)
+# branch: gate-p5-spec10  HEAD: e093311
+# strip: src/Modules/Admin/Nabd.Admin/PlatformTenantAdmin.cs:42 — 'WHERE h.tenant_id = t.id' -> 'WHERE true' (only the sum's tenant predicate; the asset/device counts keep theirs)
+# test: AdminWallTests.usage_counts_are_per_tenant_and_zero_for_a_tenant_with_nothing
+# started: 2026-12-02T04:45:20+02:00
+
+=== STRIP DIFF ===
+diff --git a/src/Modules/Admin/Nabd.Admin/PlatformTenantAdmin.cs b/src/Modules/Admin/Nabd.Admin/PlatformTenantAdmin.cs
+index 4e8ff59..58326fd 100644
+--- a/src/Modules/Admin/Nabd.Admin/PlatformTenantAdmin.cs
++++ b/src/Modules/Admin/Nabd.Admin/PlatformTenantAdmin.cs
+@@ -39,7 +39,7 @@ public sealed class PlatformTenantAdmin : IPlatformTenantAdmin
+                    COALESCE(a.n, 0), COALESCE(d.n, 0),
+                    COALESCE((SELECT sum(h.total)::bigint
+                                FROM telemetry.readings_hourly h
+-                              WHERE h.tenant_id = t.id
++                              WHERE true
+                                 AND h.bucket >= now() - interval '24 hours'), 0)
+               FROM identity.tenants t
+               LEFT JOIN (SELECT tenant_id, count(*)::int AS n FROM assets.assets
+
+=== RED RUN ===
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Nabd.Simulator -> /home/saad/Documents/telemetry/src/Tools/Nabd.Simulator/bin/Debug/net10.0/Nabd.Simulator.dll
+  Nabd.SharedKernel -> /home/saad/Documents/telemetry/src/SharedKernel/Nabd.SharedKernel/bin/Debug/net10.0/Nabd.SharedKernel.dll
+  Nabd.Identity.Contracts -> /home/saad/Documents/telemetry/src/Modules/Identity/Nabd.Identity.Contracts/bin/Debug/net10.0/Nabd.Identity.Contracts.dll
+  Nabd.Realtime.Contracts -> /home/saad/Documents/telemetry/src/Modules/Realtime/Nabd.Realtime.Contracts/bin/Debug/net10.0/Nabd.Realtime.Contracts.dll
+  Nabd.Ingestion.Contracts -> /home/saad/Documents/telemetry/src/Modules/Ingestion/Nabd.Ingestion.Contracts/bin/Debug/net10.0/Nabd.Ingestion.Contracts.dll
+  Nabd.TelemetryStore.Contracts -> /home/saad/Documents/telemetry/src/Modules/TelemetryStore/Nabd.TelemetryStore.Contracts/bin/Debug/net10.0/Nabd.TelemetryStore.Contracts.dll
+  Nabd.Identity -> /home/saad/Documents/telemetry/src/Modules/Identity/Nabd.Identity/bin/Debug/net10.0/Nabd.Identity.dll
+  Nabd.Admin.Contracts -> /home/saad/Documents/telemetry/src/Modules/Admin/Nabd.Admin.Contracts/bin/Debug/net10.0/Nabd.Admin.Contracts.dll
+  Nabd.TelemetryStore -> /home/saad/Documents/telemetry/src/Modules/TelemetryStore/Nabd.TelemetryStore/bin/Debug/net10.0/Nabd.TelemetryStore.dll
+  Nabd.Assets.Contracts -> /home/saad/Documents/telemetry/src/Modules/Assets/Nabd.Assets.Contracts/bin/Debug/net10.0/Nabd.Assets.Contracts.dll
+  Nabd.Rules.Contracts -> /home/saad/Documents/telemetry/src/Modules/Rules/Nabd.Rules.Contracts/bin/Debug/net10.0/Nabd.Rules.Contracts.dll
+  Nabd.Feedback.Contracts -> /home/saad/Documents/telemetry/src/Modules/Feedback/Nabd.Feedback.Contracts/bin/Debug/net10.0/Nabd.Feedback.Contracts.dll
+  Nabd.BootstrapPlatformAdmin -> /home/saad/Documents/telemetry/src/Tools/Nabd.BootstrapPlatformAdmin/bin/Debug/net10.0/Nabd.BootstrapPlatformAdmin.dll
+  Nabd.Feedback -> /home/saad/Documents/telemetry/src/Modules/Feedback/Nabd.Feedback/bin/Debug/net10.0/Nabd.Feedback.dll
+  Nabd.Notifications.Contracts -> /home/saad/Documents/telemetry/src/Modules/Notifications/Nabd.Notifications.Contracts/bin/Debug/net10.0/Nabd.Notifications.Contracts.dll
+  Nabd.Alerting.Contracts -> /home/saad/Documents/telemetry/src/Modules/Alerting/Nabd.Alerting.Contracts/bin/Debug/net10.0/Nabd.Alerting.Contracts.dll
+  Nabd.Rules -> /home/saad/Documents/telemetry/src/Modules/Rules/Nabd.Rules/bin/Debug/net10.0/Nabd.Rules.dll
+  Nabd.Alerting -> /home/saad/Documents/telemetry/src/Modules/Alerting/Nabd.Alerting/bin/Debug/net10.0/Nabd.Alerting.dll
+  Nabd.Realtime -> /home/saad/Documents/telemetry/src/Modules/Realtime/Nabd.Realtime/bin/Debug/net10.0/Nabd.Realtime.dll
+  Nabd.Admin -> /home/saad/Documents/telemetry/src/Modules/Admin/Nabd.Admin/bin/Debug/net10.0/Nabd.Admin.dll
+  Nabd.Assets -> /home/saad/Documents/telemetry/src/Modules/Assets/Nabd.Assets/bin/Debug/net10.0/Nabd.Assets.dll
+  Nabd.Ingestion -> /home/saad/Documents/telemetry/src/Modules/Ingestion/Nabd.Ingestion/bin/Debug/net10.0/Nabd.Ingestion.dll
+  Nabd.Notifications -> /home/saad/Documents/telemetry/src/Modules/Notifications/Nabd.Notifications/bin/Debug/net10.0/Nabd.Notifications.dll
+  Nabd.ProcessingHost -> /home/saad/Documents/telemetry/src/Hosts/Nabd.ProcessingHost/bin/Debug/net10.0/Nabd.ProcessingHost.dll
+  Nabd.ApiHost -> /home/saad/Documents/telemetry/src/Hosts/Nabd.ApiHost/bin/Debug/net10.0/Nabd.ApiHost.dll
+  Nabd.IsolationSuite -> /home/saad/Documents/telemetry/tests/Nabd.IsolationSuite/bin/Debug/net10.0/Nabd.IsolationSuite.dll
+Test run for /home/saad/Documents/telemetry/tests/Nabd.IsolationSuite/bin/Debug/net10.0/Nabd.IsolationSuite.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:08.81]     Nabd.IsolationSuite.AdminWallTests.usage_counts_are_per_tenant_and_zero_for_a_tenant_with_nothing [FAIL]
+  Failed Nabd.IsolationSuite.AdminWallTests.usage_counts_are_per_tenant_and_zero_for_a_tenant_with_nothing [1 s]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 0
+Actual:   3
+  Stack Trace:
+     at Nabd.IsolationSuite.AdminWallTests.usage_counts_are_per_tenant_and_zero_for_a_tenant_with_nothing() in /home/saad/Documents/telemetry/tests/Nabd.IsolationSuite/AdminWallTests.cs:line 348
+--- End of stack trace from previous location ---
+
+Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 1 s - Nabd.IsolationSuite.dll (net10.0)
+
+regression exit code: 1
+=== RESTORE (git checkout -- PlatformTenantAdmin.cs) ===
+diff after restore (must be empty):
+
+=== GREEN RUN ===
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Nabd.Simulator -> /home/saad/Documents/telemetry/src/Tools/Nabd.Simulator/bin/Debug/net10.0/Nabd.Simulator.dll
+  Nabd.SharedKernel -> /home/saad/Documents/telemetry/src/SharedKernel/Nabd.SharedKernel/bin/Debug/net10.0/Nabd.SharedKernel.dll
+  Nabd.Identity.Contracts -> /home/saad/Documents/telemetry/src/Modules/Identity/Nabd.Identity.Contracts/bin/Debug/net10.0/Nabd.Identity.Contracts.dll
+  Nabd.Ingestion.Contracts -> /home/saad/Documents/telemetry/src/Modules/Ingestion/Nabd.Ingestion.Contracts/bin/Debug/net10.0/Nabd.Ingestion.Contracts.dll
+  Nabd.TelemetryStore.Contracts -> /home/saad/Documents/telemetry/src/Modules/TelemetryStore/Nabd.TelemetryStore.Contracts/bin/Debug/net10.0/Nabd.TelemetryStore.Contracts.dll
+  Nabd.Realtime.Contracts -> /home/saad/Documents/telemetry/src/Modules/Realtime/Nabd.Realtime.Contracts/bin/Debug/net10.0/Nabd.Realtime.Contracts.dll
+  Nabd.Notifications.Contracts -> /home/saad/Documents/telemetry/src/Modules/Notifications/Nabd.Notifications.Contracts/bin/Debug/net10.0/Nabd.Notifications.Contracts.dll
+  Nabd.Assets.Contracts -> /home/saad/Documents/telemetry/src/Modules/Assets/Nabd.Assets.Contracts/bin/Debug/net10.0/Nabd.Assets.Contracts.dll
+  Nabd.Identity -> /home/saad/Documents/telemetry/src/Modules/Identity/Nabd.Identity/bin/Debug/net10.0/Nabd.Identity.dll
+  Nabd.Feedback.Contracts -> /home/saad/Documents/telemetry/src/Modules/Feedback/Nabd.Feedback.Contracts/bin/Debug/net10.0/Nabd.Feedback.Contracts.dll
+  Nabd.TelemetryStore -> /home/saad/Documents/telemetry/src/Modules/TelemetryStore/Nabd.TelemetryStore/bin/Debug/net10.0/Nabd.TelemetryStore.dll
+  Nabd.Admin.Contracts -> /home/saad/Documents/telemetry/src/Modules/Admin/Nabd.Admin.Contracts/bin/Debug/net10.0/Nabd.Admin.Contracts.dll
+  Nabd.Assets -> /home/saad/Documents/telemetry/src/Modules/Assets/Nabd.Assets/bin/Debug/net10.0/Nabd.Assets.dll
+  Nabd.BootstrapPlatformAdmin -> /home/saad/Documents/telemetry/src/Tools/Nabd.BootstrapPlatformAdmin/bin/Debug/net10.0/Nabd.BootstrapPlatformAdmin.dll
+  Nabd.Ingestion -> /home/saad/Documents/telemetry/src/Modules/Ingestion/Nabd.Ingestion/bin/Debug/net10.0/Nabd.Ingestion.dll
+  Nabd.Feedback -> /home/saad/Documents/telemetry/src/Modules/Feedback/Nabd.Feedback/bin/Debug/net10.0/Nabd.Feedback.dll
+  Nabd.Rules.Contracts -> /home/saad/Documents/telemetry/src/Modules/Rules/Nabd.Rules.Contracts/bin/Debug/net10.0/Nabd.Rules.Contracts.dll
+  Nabd.Rules -> /home/saad/Documents/telemetry/src/Modules/Rules/Nabd.Rules/bin/Debug/net10.0/Nabd.Rules.dll
+  Nabd.Alerting.Contracts -> /home/saad/Documents/telemetry/src/Modules/Alerting/Nabd.Alerting.Contracts/bin/Debug/net10.0/Nabd.Alerting.Contracts.dll
+  Nabd.Admin -> /home/saad/Documents/telemetry/src/Modules/Admin/Nabd.Admin/bin/Debug/net10.0/Nabd.Admin.dll
+  Nabd.Notifications -> /home/saad/Documents/telemetry/src/Modules/Notifications/Nabd.Notifications/bin/Debug/net10.0/Nabd.Notifications.dll
+  Nabd.Alerting -> /home/saad/Documents/telemetry/src/Modules/Alerting/Nabd.Alerting/bin/Debug/net10.0/Nabd.Alerting.dll
+  Nabd.Realtime -> /home/saad/Documents/telemetry/src/Modules/Realtime/Nabd.Realtime/bin/Debug/net10.0/Nabd.Realtime.dll
+  Nabd.ProcessingHost -> /home/saad/Documents/telemetry/src/Hosts/Nabd.ProcessingHost/bin/Debug/net10.0/Nabd.ProcessingHost.dll
+  Nabd.ApiHost -> /home/saad/Documents/telemetry/src/Hosts/Nabd.ApiHost/bin/Debug/net10.0/Nabd.ApiHost.dll
+  Nabd.IsolationSuite -> /home/saad/Documents/telemetry/tests/Nabd.IsolationSuite/bin/Debug/net10.0/Nabd.IsolationSuite.dll
+Test run for /home/saad/Documents/telemetry/tests/Nabd.IsolationSuite/bin/Debug/net10.0/Nabd.IsolationSuite.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1, Duration: 1 s - Nabd.IsolationSuite.dll (net10.0)
+
+restored exit code: 0
+tracked tree after drill (must be empty):
+# finished: 2026-12-02T04:46:07+02:00
