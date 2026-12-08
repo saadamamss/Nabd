@@ -39,6 +39,10 @@
 **EN source:** Each workspace's data is isolated in the database, and that isolation is tested automatically.
 **AR draft:** بيانات كل مساحة عمل معزولة في قاعدة البيانات، ويُختبر هذا العزل آليًا.
 
+<!-- data-claim: c-data -->
+**EN source:** Your data is yours: export and delete on request.
+**AR draft:** بياناتك ملكك: تصدير وحذف عند الطلب.
+
 ## كيف يعمل
 
 **EN source:** 1. Create your workspace. Start with your email address.

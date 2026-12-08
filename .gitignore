@@ -38,6 +38,9 @@ dist/
 # ===== Backup sets (P6 spec 06: dumps + role manifests are secrets at rest) =====
 /backups/
 
+# ===== Tenant exports (P7 spec 04 S4: real personal data leaves here — never commit) =====
+/exports/
+
 # ===== OS =====
 .DS_Store
 Thumbs.db

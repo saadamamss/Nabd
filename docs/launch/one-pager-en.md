@@ -32,6 +32,9 @@ Arabic and English, right-to-left and left-to-right, both first-class.
 <!-- data-claim: c-isolation -->
 Each workspace's data is isolated in the database, and that isolation is tested automatically.
 
+<!-- data-claim: c-data -->
+Your data is yours: export and delete on request.
+
 ## How it works
 
 1. **Create your workspace.** Start with your email address.

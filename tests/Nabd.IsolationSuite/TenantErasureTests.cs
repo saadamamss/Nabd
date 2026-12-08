@@ -1,0 +1,198 @@
+namespace Nabd.IsolationSuite;
+
+using Npgsql;
+using Xunit;
+
+// P7 spec 04 S3 — the erasure proof behind "delete on request" (NFR-13, plan/07 §12).
+//
+// The file under test is the shipped `scripts/erase-tenant.sql`, read from the repo and
+// run byte for byte on the owner lane (RLS off), exactly as `scripts/erase-tenant.sh`
+// runs it on the rig. The tenant id and the mode arrive as session settings rather than
+// psql variables on purpose: a psql-only `:'tenant'` would force this test to rewrite the
+// shipped text before running it, which proves a copy instead of the file.
+//
+// S3a pins the two walls: an unlisted tenant-bearing table aborts the run and names
+// itself, and a dry run prints counts without changing a row. S3b adds execute.
+public sealed class TenantErasureTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
+{
+    private static string Uid() => TenantSeed.NewUid();
+
+    private async Task<string> ScriptAsync() =>
+        await File.ReadAllTextAsync(Path.Combine(RepoPaths.Scripts(), "erase-tenant.sql"));
+
+    private async Task RunAsync(string mode, Guid tenant)
+    {
+        var sql = await ScriptAsync();
+        await using var conn = await pg.Owner.OpenConnectionAsync();
+        await using (var setting = new NpgsqlCommand("SELECT set_config('nabd.tenant', @t, false)", conn))
+        {
+            setting.Parameters.AddWithValue("t", tenant.ToString());
+            await setting.ExecuteNonQueryAsync();
+        }
+        await using (var setting = new NpgsqlCommand("SELECT set_config('nabd.mode', @m, false)", conn))
+        {
+            setting.Parameters.AddWithValue("m", mode);
+            await setting.ExecuteNonQueryAsync();
+        }
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    private async Task<long> CountAsync(string sql, params (string Name, object Value)[] args)
+    {
+        await using var conn = await pg.Owner.OpenConnectionAsync();
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        foreach (var (name, value) in args) cmd.Parameters.AddWithValue(name, value);
+        return (long)(await cmd.ExecuteScalarAsync())!;
+    }
+
+    private async Task ExecAsync(string sql, params (string Name, object Value)[] args)
+    {
+        await using var conn = await pg.Owner.OpenConnectionAsync();
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        foreach (var (name, value) in args) cmd.Parameters.AddWithValue(name, value);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>One tenant with a row in every tenant-bearing table (shared with the export proof).</summary>
+    private Task<SeededTenant> SeedAsync() => TenantSeed.RunAsync(pg);
+
+    /// <summary>The 16 base tables that carry tenant_id today (cagg storage is separate).</summary>
+    private static readonly string[] Tables =
+    [
+        "alerting.alert_events", "alerting.alerts", "alerting.notification_log",
+        "assets.assets", "assets.device_credentials_log", "assets.devices",
+        "feedback.messages", "identity.user_roles", "identity.users",
+        "notifications.user_channels", "rules.mute_windows", "rules.rules",
+        "telemetry.device_status", "telemetry.raw_rejects", "telemetry.readings",
+        "telemetry.rules_outbox",
+    ];
+
+    private async Task<long> RemainingRowsAsync(Guid tenant)
+    {
+        var total = 0L;
+        foreach (var table in Tables)
+            total += await CountAsync($"SELECT count(*) FROM {table} WHERE tenant_id = @t", ("t", tenant));
+        return total;
+    }
+
+    /// <summary>The cagg's materialized storage, looked up the same way the script does.</summary>
+    private async Task<string> CaggStorageAsync(string view)
+    {
+        await using var conn = await pg.Owner.OpenConnectionAsync();
+        await using var cmd = new NpgsqlCommand("""
+            SELECT materialization_hypertable_schema || '.' || materialization_hypertable_name
+              FROM timescaledb_information.continuous_aggregates
+             WHERE view_schema || '.' || view_name = @v
+            """, conn);
+        cmd.Parameters.AddWithValue("v", view);
+        return (string)(await cmd.ExecuteScalarAsync())!;
+    }
+
+    [Fact]
+    public async Task an_unlisted_tenant_bearing_table_aborts_the_run_and_is_named()
+    {
+        var probe = $"erase_probe_{Uid()}";
+
+        try
+        {
+            await ExecAsync($"""CREATE TABLE public.{probe} (tenant_id uuid NOT NULL)""");
+
+            var failure = await Assert.ThrowsAsync<PostgresException>(
+                () => RunAsync("dry-run", Guid.NewGuid()));
+
+            Assert.Contains(probe, failure.MessageText);
+            Assert.Contains("not in this script", failure.MessageText);
+        }
+        finally
+        {
+            await ExecAsync($"""DROP TABLE IF EXISTS public.{probe}""");
+        }
+    }
+
+    /// <summary>Rows across the tables this slice checks before/after a dry run.</summary>
+    private Task<long> SumAsync(Guid tenant) => CountAsync("""
+        SELECT sum(n)::bigint FROM (
+            SELECT count(*) n FROM alerting.alerts WHERE tenant_id = @t
+            UNION ALL SELECT count(*) FROM assets.assets WHERE tenant_id = @t
+            UNION ALL SELECT count(*) FROM assets.devices WHERE tenant_id = @t
+            UNION ALL SELECT count(*) FROM telemetry.readings WHERE tenant_id = @t
+            UNION ALL SELECT count(*) FROM feedback.messages WHERE tenant_id = @t
+        ) counts
+        """, ("t", tenant));
+
+    [Fact]
+    public async Task a_dry_run_prints_the_counts_and_changes_nothing()
+    {
+        var seeded = await SeedAsync();
+
+        var before = await SumAsync(seeded.Tenant);
+        Assert.True(before >= 5, $"SETUP seeded only {before} rows");
+
+        await RunAsync("dry-run", seeded.Tenant);
+
+        Assert.Equal(before, await SumAsync(seeded.Tenant));
+        Assert.Equal(1L, await CountAsync(
+            "SELECT count(*) FROM identity.tenants WHERE id = @t", ("t", seeded.Tenant)));
+    }
+
+    [Fact]
+    public async Task execute_leaves_zero_rows_in_every_tenant_table_and_no_tenant_row()
+    {
+        var (seeded, other) = (await SeedAsync(), await SeedAsync());
+
+        var seededRows = await RemainingRowsAsync(seeded.Tenant);
+        Assert.True(seededRows >= Tables.Length,
+            $"SETUP: the seed must put a row in every listed table, found {seededRows}");
+
+        await RunAsync("execute", seeded.Tenant);
+
+        foreach (var table in Tables)
+            Assert.Equal(0L, await CountAsync(
+                $"SELECT count(*) FROM {table} WHERE tenant_id = @t", ("t", seeded.Tenant)));
+
+        Assert.Equal(0L, await CountAsync(
+            "SELECT count(*) FROM identity.tenants WHERE id = @t", ("t", seeded.Tenant)));
+
+        // the other tenant is untouched, in every table
+        Assert.Equal(1L, await CountAsync(
+            "SELECT count(*) FROM identity.tenants WHERE id = @t", ("t", other.Tenant)));
+        Assert.True(await RemainingRowsAsync(other.Tenant) >= Tables.Length);
+
+        // a second run refuses: a gone tenant must never look like a finished erase
+        var again = await Assert.ThrowsAsync<PostgresException>(
+            () => RunAsync("execute", seeded.Tenant));
+        Assert.Contains("no tenant", again.MessageText);
+    }
+
+    [Fact]
+    public async Task the_cagg_stores_lose_the_tenant_too()
+    {
+        var seeded = await SeedAsync();
+        var hourly = await CaggStorageAsync("telemetry.readings_hourly");
+        var daily = await CaggStorageAsync("telemetry.readings_daily");
+
+        // the daily cagg refuses a window narrower than its bucket, so both get four days
+        var windowEnd = DateTime.UtcNow.AddDays(1);
+        var windowStart = windowEnd.AddDays(-4);
+
+        await ExecAsync("CALL refresh_continuous_aggregate('telemetry.readings_hourly', @a, @b)",
+            ("a", windowStart), ("b", windowEnd));
+        await ExecAsync("CALL refresh_continuous_aggregate('telemetry.readings_daily', @a, @b)",
+            ("a", windowStart), ("b", windowEnd));
+
+        Assert.True(await CountAsync(
+            $"SELECT count(*) FROM {hourly} WHERE tenant_id = @t", ("t", seeded.Tenant)) > 0,
+            "SETUP: nothing materialized into the hourly cagg");
+        Assert.True(await CountAsync(
+            $"SELECT count(*) FROM {daily} WHERE tenant_id = @t", ("t", seeded.Tenant)) > 0,
+            "SETUP: nothing materialized into the daily cagg");
+
+        await RunAsync("execute", seeded.Tenant);
+
+        Assert.Equal(0L, await CountAsync(
+            $"SELECT count(*) FROM {hourly} WHERE tenant_id = @t", ("t", seeded.Tenant)));
+        Assert.Equal(0L, await CountAsync(
+            $"SELECT count(*) FROM {daily} WHERE tenant_id = @t", ("t", seeded.Tenant)));
+    }
+}

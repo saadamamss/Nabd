@@ -78,4 +78,14 @@ internal static class RepoPaths
         if (dir is null) throw new InvalidOperationException("scripts/ not found above the test output directory.");
         return Path.Combine(dir.FullName, "scripts");
     }
+
+    /// <summary>The real migration directory — a fact that re-runs a shipped file uses it, never a copy.</summary>
+    public static string Migrations()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "db", "migrations")))
+            dir = dir.Parent;
+        if (dir is null) throw new InvalidOperationException("db/migrations not found above the test output directory.");
+        return Path.Combine(dir.FullName, "db", "migrations");
+    }
 }
