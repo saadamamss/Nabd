@@ -21,6 +21,26 @@
   var heroes = all('.hero-visual');
   var mastheads = all('.masthead');
   var parallaxBands = all('.band[data-parallax]');
+  var journeys = all('[data-journey]');
+  var tours = all('[data-tour]');
+  var headers = all('.site-head');
+  var scrollShift = 0;
+
+  // Depth layers get their own translate directly. Changing a CSS variable on a
+  // shared ancestor (html, the hero) would restyle the whole subtree every frame.
+  var depthLayers = all('.masthead .fx-orb, .masthead .fx-pulse').map(function (el) {
+    return { el: el, d: parseFloat(el.style.getPropertyValue('--d')) || 0, pointer: el.classList.contains('fx-orb'), key: '' };
+  });
+  var bandLayers = all('.band[data-parallax]').map(function (band) {
+    return {
+      band: band,
+      layers: Array.prototype.map.call(band.querySelectorAll('.blob, .lang-glyphs span'), function (el) {
+        var raw = el.style.getPropertyValue('--d') || window.getComputedStyle(el).getPropertyValue('--d');
+        return { el: el, d: parseFloat(raw) || 0, glyph: el.parentNode.classList.contains('lang-glyphs'), key: '' };
+      }),
+    };
+  });
+  var journeyQuery = window.matchMedia('(min-width: 900px) and (min-height: 640px)');
   var revealObserver = null;
   var scrollQueued = false;
 
@@ -297,10 +317,7 @@
 
     cx += (tx - cx) * 0.07;
     cy += (ty - cy) * 0.07;
-    mastheads.forEach(function (masthead) {
-      masthead.style.setProperty('--mx', cx.toFixed(3));
-      masthead.style.setProperty('--my', cy.toFixed(3));
-    });
+    applyDepth();
 
     rafId = window.requestAnimationFrame(frame);
   }
@@ -363,51 +380,208 @@
   // Text never moves. The shifts are clamped, and they are off below 768px
   // and under reduced motion.
 
-  function clearDepth() {
-    mastheads.forEach(function (masthead) {
-      masthead.style.setProperty('--sy', '0px');
+  // ---------- Tour: real screenshots, one step at a time ----------
+  // Plays by itself while it is on screen, and stops for good once the visitor
+  // picks a step. Without JS the first screenshot stays and the tabs are inert.
+
+  function initTour(tour) {
+    var tabs = Array.prototype.slice.call(tour.querySelectorAll('[role="tab"]'));
+    var shots = Array.prototype.slice.call(tour.querySelectorAll('.tour-shot'));
+    var current = 0;
+    var timer = 0;
+    var taken = false;
+    var DELAY = 5500;
+
+    tour.style.setProperty('--tour-ms', DELAY + 'ms');
+
+    function show(index) {
+      current = index;
+      tabs.forEach(function (tab, i) {
+        var on = i === index;
+        tab.classList.toggle('is-on', on);
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+        tab.setAttribute('tabindex', on ? '0' : '-1');
+      });
+      shots.forEach(function (shot, i) {
+        var on = i === index;
+        shot.classList.toggle('is-on', on);
+        if (on) shot.removeAttribute('aria-hidden');
+        else shot.setAttribute('aria-hidden', 'true');
+      });
+    }
+
+    function stop() {
+      if (timer) window.clearInterval(timer);
+      timer = 0;
+      tour.classList.remove('is-auto');
+    }
+
+    function start() {
+      if (timer || taken || reducedMotion.matches) return;
+      tour.classList.add('is-auto');
+      timer = window.setInterval(function () {
+        if (document.hidden || tour.offsetParent === null) return;
+        show((current + 1) % tabs.length);
+        // restart the progress bar on the new tab
+        tour.classList.remove('is-auto');
+        void tour.offsetWidth;
+        tour.classList.add('is-auto');
+      }, DELAY);
+    }
+
+    tabs.forEach(function (tab, index) {
+      tab.addEventListener('click', function () {
+        taken = true;
+        stop();
+        show(index);
+      });
+      tab.addEventListener('keydown', function (event) {
+        var next = null;
+        if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+        if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+        if (next === null) return;
+        event.preventDefault();
+        taken = true;
+        stop();
+        show(next);
+        tabs[next].focus();
+      });
     });
-    parallaxBands.forEach(function (band) {
-      band.style.setProperty('--vy', '0px');
+
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(
+        function (entries) {
+          if (entries[0].isIntersecting) start();
+          else stop();
+        },
+        { threshold: 0.35 },
+      ).observe(tour);
+    }
+  }
+
+  tours.forEach(initTour);
+
+  // ---------- Journey: scroll steps one alert through five states ----------
+  // Pinned only on a roomy screen with motion allowed; otherwise it is the
+  // finished picture (stage 5), which is also what the HTML ships with.
+
+  function setStage(journey, stage) {
+    if (journey.getAttribute('data-stage') !== String(stage)) {
+      journey.setAttribute('data-stage', String(stage));
+    }
+    Array.prototype.forEach.call(journey.querySelectorAll('.journey-steps li'), function (item, index) {
+      item.classList.toggle('is-done', index + 1 < stage);
+      item.classList.toggle('is-active', index + 1 === stage);
+    });
+  }
+
+  function updateJourneys(rects, vh) {
+    var live = journeyQuery.matches && !reducedMotion.matches;
+    journeys.forEach(function (journey, index) {
+      var rect = rects[index];
+      if (!rect) return;
+      var steps = journey.querySelector('.journey-steps');
+      journey.classList.toggle('is-live', live);
+      if (!live) {
+        steps.style.setProperty('--jp', '1');
+        setStage(journey, 5);
+        return;
+      }
+      var span = rect.height - vh;
+      var progress = span > 0 ? Math.max(0, Math.min(1, -rect.top / span)) : 1;
+      steps.style.setProperty('--jp', progress.toFixed(3));
+      setStage(journey, Math.min(5, 1 + Math.floor(progress * 5)));
+    });
+  }
+
+  function applyDepth() {
+    depthLayers.forEach(function (layer) {
+      if (!layer.d) return;
+      var x = layer.pointer ? cx * layer.d * -70 : 0;
+      var y = scrollShift * layer.d + (layer.pointer ? cy * layer.d * -70 : 0);
+      var key = x.toFixed(1) + ' ' + y.toFixed(1);
+      if (layer.key === key) return;
+      layer.key = key;
+      layer.el.style.translate = key.split(' ')[0] + 'px ' + key.split(' ')[1] + 'px';
+    });
+  }
+
+  function applyBand(entry, vy) {
+    entry.layers.forEach(function (layer) {
+      if (!layer.d) return;
+      var y = vy * layer.d;
+      var key = y.toFixed(1);
+      if (layer.key === key) return;
+      layer.key = key;
+      layer.el.style.translate = layer.glyph
+        ? (y * 0.35).toFixed(1) + 'px calc(-50% + ' + key + 'px)'
+        : '0 ' + key + 'px';
+    });
+  }
+
+  function clearDepth() {
+    scrollShift = 0;
+    applyDepth();
+    bandLayers.forEach(function (entry) {
+      applyBand(entry, 0);
     });
     heroes.forEach(function (hero) {
       hero.style.transform = '';
     });
   }
 
+  // One read phase, then one write phase: no layout thrash while scrolling.
   function updateScroll() {
     scrollQueued = false;
     var y = window.scrollY;
-    var max = root.scrollHeight - window.innerHeight;
-    root.classList.toggle('is-scrolled', y > 40);
-    root.style.setProperty('--progress', (max > 0 ? Math.min(1, y / max) : 0).toFixed(4));
+    var vh = window.innerHeight;
+    var live = !reducedMotion.matches && window.innerWidth >= 768;
 
+    var max = root.scrollHeight - vh;
     var wasVisible = heroVisible;
     heroVisible = mastheads.some(function (masthead) {
       return masthead.offsetParent !== null && masthead.getBoundingClientRect().bottom > 0;
     });
+    var journeyRects = journeys.map(function (journey) {
+      return journey.offsetParent === null ? null : journey.querySelector('.journey-track').getBoundingClientRect();
+    });
+    var bandRects = live
+      ? bandLayers.map(function (entry) {
+          return entry.band.offsetParent === null ? null : entry.band.getBoundingClientRect();
+        })
+      : [];
+    var heroRects = live
+      ? heroes.map(function (hero) {
+          return hero.offsetParent === null ? null : hero.getBoundingClientRect();
+        })
+      : [];
+
+    root.classList.toggle('is-scrolled', y > 40);
+    var progress = (max > 0 ? Math.min(1, y / max) : 0).toFixed(4);
+    headers.forEach(function (header) {
+      header.style.setProperty('--progress', progress);
+    });
+    updateJourneys(journeyRects, vh);
     if (heroVisible && !wasVisible) kick();
 
-    if (reducedMotion.matches || window.innerWidth < 768) {
+    if (!live) {
       clearDepth();
       return;
     }
 
-    mastheads.forEach(function (masthead) {
-      masthead.style.setProperty('--sy', Math.min(y, 900) + 'px');
+    scrollShift = Math.min(y, 900);
+    applyDepth();
+
+    bandLayers.forEach(function (entry, index) {
+      var rect = bandRects[index];
+      if (!rect || rect.bottom < -300 || rect.top > vh + 300) return;
+      applyBand(entry, rect.top + rect.height / 2 - vh / 2);
     });
 
-    parallaxBands.forEach(function (band) {
-      if (band.offsetParent === null) return;
-      var rect = band.getBoundingClientRect();
-      if (rect.bottom < -300 || rect.top > window.innerHeight + 300) return;
-      band.style.setProperty('--vy', (rect.top + rect.height / 2 - window.innerHeight / 2).toFixed(1) + 'px');
-    });
-
-    heroes.forEach(function (hero) {
-      if (hero.offsetParent === null) return;
-      var rect = hero.getBoundingClientRect();
-      if (rect.bottom < -40 || rect.top > window.innerHeight + 40) {
+    heroes.forEach(function (hero, index) {
+      var rect = heroRects[index];
+      if (!rect) return;
+      if (rect.bottom < -40 || rect.top > vh + 40) {
         hero.style.transform = '';
         return;
       }

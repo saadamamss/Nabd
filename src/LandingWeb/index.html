@@ -8,6 +8,18 @@
       name="description"
       content="يراجع نبض كل قراءة وفق الحدود التي تحددها، وينبّهك فور تجاوز أي حد."
     />
+    <!-- Link previews. og:url and og:image wait for the real origin (2026-12-05 ruling: no host yet);
+         a relative og:image is ignored by most crawlers, so it is better absent than broken. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Nabd" />
+    <meta property="og:title" content="نبض — اعرف قبل أن يتعطّل." />
+    <meta
+      property="og:description"
+      content="يراجع نبض كل قراءة وفق الحدود التي تحددها، وينبّهك فور تجاوز أي حد."
+    />
+    <meta property="og:locale" content="ar" />
+    <meta property="og:locale:alternate" content="en" />
+    <meta name="twitter:card" content="summary" />
     <meta name="theme-color" content="#050d1c" />
     <link
       rel="icon"
@@ -33,6 +45,7 @@
             <span class="fx-orb fx-orb-b" style="--d: 0.1"></span>
             <svg class="fx-pulse" viewBox="0 0 1440 160" style="--d: 0.07">
               <path class="pulse-base" pathLength="3000" d="M0 110 H170 q10 -10 20 0 H235 L245 122 L262 28 L280 138 L292 110 H330 q16 -18 32 0 H600 L610 122 L627 40 L645 138 L657 110 H700 q10 -10 20 0 H980 L990 122 L1007 24 L1025 138 L1037 110 H1075 q16 -18 32 0 H1440" />
+              <path class="pulse-glow" pathLength="3000" d="M0 110 H170 q10 -10 20 0 H235 L245 122 L262 28 L280 138 L292 110 H330 q16 -18 32 0 H600 L610 122 L627 40 L645 138 L657 110 H700 q10 -10 20 0 H980 L990 122 L1007 24 L1025 138 L1037 110 H1075 q16 -18 32 0 H1440" />
               <path class="pulse-run" pathLength="3000" d="M0 110 H170 q10 -10 20 0 H235 L245 122 L262 28 L280 138 L292 110 H330 q16 -18 32 0 H600 L610 122 L627 40 L645 138 L657 110 H700 q10 -10 20 0 H980 L990 122 L1007 24 L1025 138 L1037 110 H1075 q16 -18 32 0 H1440" />
             </svg>
           </div>
@@ -120,7 +133,7 @@
                     </div>
                     <div class="kpi">
                       <span class="kpi-label">الأجهزة</span>
-                      <span class="kpi-value">3<span class="kpi-unit">متصل</span></span>
+                      <span class="kpi-value">2<span class="kpi-unit">متصل</span></span>
                       <span class="kpi-meta">آخر قراءة قبل دقيقتين</span>
                     </div>
                   </div>
@@ -207,7 +220,18 @@
 
             <div class="feature-grid">
               <article class="feature" data-reveal>
-                <span class="feature-icon icon-amber" aria-hidden="true">
+              <div class="feature-art fa-silent" aria-hidden="true">
+                <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice">
+                  <line class="fa-limit" x1="0" y1="26" x2="320" y2="26" />
+                  <rect class="fa-gap" x="150" y="0" width="80" height="120" />
+                  <path class="fa-line fa-draw" pathLength="1" d="M0 80 C24 64 46 90 74 76 S122 58 150 72" />
+                  <line class="fa-dash" x1="150" y1="72" x2="230" y2="72" />
+                  <path class="fa-line fa-draw fa-late" pathLength="1" d="M230 74 C254 62 280 86 320 68" />
+                  <circle class="fa-ring" cx="150" cy="72" r="5" />
+                  <circle class="fa-dot" cx="150" cy="72" r="5" />
+                </svg>
+              </div>
+              <span class="feature-icon icon-amber" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M3 3l18 18" />
                     <path d="M18 8a6 6 0 0 0-9.3-5" />
@@ -222,7 +246,14 @@
               </article>
 
               <article class="feature" data-reveal>
-                <span class="feature-icon icon-blue" aria-hidden="true">
+              <div class="feature-art fa-history" aria-hidden="true">
+                <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice">
+                  <line class="fa-tick" x1="64" y1="0" x2="64" y2="120" /><line class="fa-tick" x1="128" y1="0" x2="128" y2="120" /><line class="fa-tick" x1="192" y1="0" x2="192" y2="120" /><line class="fa-tick" x1="256" y1="0" x2="256" y2="120" />
+                  <path class="fa-band" d="M0 66 C30 40 60 78 95 48 S160 68 190 38 S260 74 320 46 L320 92 C280 110 250 80 200 100 S130 94 95 84 S30 108 0 96 Z" />
+                  <path class="fa-line fa-draw" pathLength="1" d="M0 82 C30 62 60 80 95 66 S160 80 190 66 S260 88 320 68" />
+                </svg>
+              </div>
+              <span class="feature-icon icon-blue" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M3 12a9 9 0 1 0 3-6.7" />
                     <path d="M3 3v6h6" />
@@ -236,7 +267,18 @@
               </article>
 
               <article class="feature" data-reveal>
-                <span class="feature-icon icon-teal" aria-hidden="true">
+              <div class="feature-art fa-iso" aria-hidden="true">
+                <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice">
+                  <rect class="fa-tile" x="16" y="20" width="126" height="80" rx="14" />
+                  <rect class="fa-tile" x="178" y="20" width="126" height="80" rx="14" />
+                  <rect class="fa-bar" x="32" y="38" width="76" height="8" rx="4" /><rect class="fa-bar" x="32" y="56" width="54" height="8" rx="4" /><rect class="fa-bar" x="32" y="74" width="66" height="8" rx="4" />
+                  <rect class="fa-bar" x="194" y="38" width="62" height="8" rx="4" /><rect class="fa-bar" x="194" y="56" width="80" height="8" rx="4" /><rect class="fa-bar" x="194" y="74" width="48" height="8" rx="4" />
+                  <line class="fa-wall" x1="160" y1="6" x2="160" y2="114" />
+                  <circle class="fa-lock" cx="160" cy="60" r="14" />
+                  <path class="fa-check" pathLength="1" d="M153 60 l5 5 9 -10" />
+                </svg>
+              </div>
+              <span class="feature-icon icon-teal" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                     <path class="draw-check" pathLength="1" d="M9 12l2 2 4-4" />
@@ -247,6 +289,52 @@
                   بيانات كل مساحة عمل معزولة في قاعدة البيانات، ويُختبر هذا العزل آليًا.
                 </p>
               </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="journey" data-journey data-stage="5" id="ar-journey">
+          <div class="journey-track">
+            <div class="journey-stage">
+              <div class="wrap">
+                <div class="section-head" data-reveal>
+                  <h2 data-copy="journey.title">من القراءة إلى الحل</h2>
+                </div>
+                <div class="journey-grid">
+                  <ol class="journey-steps">
+              <li data-step="1"><span class="js-n" aria-hidden="true">01</span><span class="js-label" data-copy="journey.s1">قراءة</span></li>
+              <li data-step="2"><span class="js-n" aria-hidden="true">02</span><span class="js-label" data-copy="journey.s2">الجهاز صامت</span></li>
+              <li data-step="3"><span class="js-n" aria-hidden="true">03</span><span class="js-label" data-copy="journey.s3">تنبيه</span></li>
+              <li data-step="4"><span class="js-n" aria-hidden="true">04</span><span class="js-label" data-copy="journey.s4">تم الاستلام</span></li>
+              <li data-step="5"><span class="js-n" aria-hidden="true">05</span><span class="js-label" data-copy="journey.s5">تم الحل</span></li>
+                  </ol>
+                  <div class="journey-visual" aria-hidden="true">
+                    <div class="jv-bar">
+                      <span class="jv-asset" data-copy="journey.alert.asset">غرفة التبريد 2</span>
+                      <span class="jv-health"></span>
+                    </div>
+                    <div class="jv-chart">
+                      <svg viewBox="0 0 560 200" preserveAspectRatio="none">
+                        <line class="jv-limit" x1="0" y1="36" x2="560" y2="36" />
+                        <rect class="jv-gap" x="330" y="0" width="120" height="200" />
+                        <path class="jv-seg-a" d="M0 118 C40 100 70 128 110 114 S180 90 220 108 S290 120 330 106" fill="none" />
+                        <line class="jv-gapline" x1="330" y1="106" x2="450" y2="106" />
+                        <path class="jv-seg-b" pathLength="1" d="M450 108 C480 96 510 120 560 104" fill="none" />
+                      </svg>
+                      <span class="jv-dot jv-dot-a"></span>
+                      <span class="jv-dot jv-dot-b"></span>
+                    </div>
+                    <div class="jv-alert">
+                      <div class="jv-alert-head">
+                        <span class="jv-alert-title" data-copy="journey.alert.title">جهاز صامت</span>
+                        <span class="jv-pill"><span class="jv-st jv-st-open" data-copy="journey.status.open">مفتوح</span><span class="jv-st jv-st-ack" data-copy="journey.status.ack">تم الاستلام</span><span class="jv-st jv-st-done" data-copy="journey.status.done">تم الحل</span></span>
+                      </div>
+                      <div class="jv-chips"><span class="jv-chip" data-copy="journey.chip.app">داخل التطبيق</span><span class="jv-chip" data-copy="journey.chip.email">البريد</span><span class="jv-chip" data-copy="journey.chip.telegram">تيليجرام</span></div>
+                    </div>
+                    <ul class="jv-events"><li class="jv-ev jv-ev-1"><span class="jv-time num" dir="ltr">02:14</span><span data-copy="journey.ev.open">مفتوح</span></li><li class="jv-ev jv-ev-2"><span class="jv-time num" dir="ltr">02:21</span><span data-copy="journey.ev.ack">تم الاستلام</span></li><li class="jv-ev jv-ev-3"><span class="jv-time num" dir="ltr">02:47</span><span data-copy="journey.ev.done">تم الحل</span></li></ul>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -275,6 +363,37 @@
                 <p data-copy="how.step4.body">يصل التنبيه داخل التطبيق.</p>
               </li>
             </ol>
+          </div>
+        </section>
+
+        <section class="band tour" data-tour id="ar-tour">
+          <div class="wrap">
+            <div class="section-head" data-reveal>
+              <h2 data-copy="tour.title">جولة في المنتج</h2>
+            </div>
+            <div class="tour-grid" data-reveal>
+              <div class="tour-tabs" role="tablist" aria-orientation="vertical">
+              <button type="button" role="tab" class="tour-tab is-on" id="ar-tour-t1" aria-controls="ar-tour-p1" aria-selected="true" tabindex="0"><span class="tt-n" aria-hidden="true">01</span><span class="tt-label" data-copy="tour.t1">نظرة عامة</span><i class="tt-bar" aria-hidden="true"></i></button>
+              <button type="button" role="tab" class="tour-tab" id="ar-tour-t2" aria-controls="ar-tour-p2" aria-selected="false" tabindex="-1"><span class="tt-n" aria-hidden="true">02</span><span class="tt-label" data-copy="tour.t2">إضافة أصل</span><i class="tt-bar" aria-hidden="true"></i></button>
+              <button type="button" role="tab" class="tour-tab" id="ar-tour-t3" aria-controls="ar-tour-p3" aria-selected="false" tabindex="-1"><span class="tt-n" aria-hidden="true">03</span><span class="tt-label" data-copy="tour.t3">إضافة جهاز</span><i class="tt-bar" aria-hidden="true"></i></button>
+              <button type="button" role="tab" class="tour-tab" id="ar-tour-t4" aria-controls="ar-tour-p4" aria-selected="false" tabindex="-1"><span class="tt-n" aria-hidden="true">04</span><span class="tt-label" data-copy="tour.t4">رمز الجهاز</span><i class="tt-bar" aria-hidden="true"></i></button>
+              <button type="button" role="tab" class="tour-tab" id="ar-tour-t5" aria-controls="ar-tour-p5" aria-selected="false" tabindex="-1"><span class="tt-n" aria-hidden="true">05</span><span class="tt-label" data-copy="tour.t5">القواعد</span><i class="tt-bar" aria-hidden="true"></i></button>
+              <button type="button" role="tab" class="tour-tab" id="ar-tour-t6" aria-controls="ar-tour-p6" aria-selected="false" tabindex="-1"><span class="tt-n" aria-hidden="true">06</span><span class="tt-label" data-copy="tour.t6">التنبيهات</span><i class="tt-bar" aria-hidden="true"></i></button>
+              <button type="button" role="tab" class="tour-tab" id="ar-tour-t7" aria-controls="ar-tour-p7" aria-selected="false" tabindex="-1"><span class="tt-n" aria-hidden="true">07</span><span class="tt-label" data-copy="tour.t7">السجل</span><i class="tt-bar" aria-hidden="true"></i></button>
+              </div>
+              <div class="tour-frame">
+                <div class="tour-chrome" aria-hidden="true"><i></i><i></i><i></i></div>
+                <div class="tour-shots">
+                <img class="tour-shot is-on" role="tabpanel" id="ar-tour-p1" aria-labelledby="ar-tour-t1" src="shots/en/01-overview.webp" alt="نظرة عامة: الحالة الحية لكل أصل" width="1200" height="613" loading="lazy" decoding="async" />
+                <img class="tour-shot" role="tabpanel" id="ar-tour-p2" aria-labelledby="ar-tour-t2" aria-hidden="true" src="shots/en/02-add-asset.webp" alt="نافذة إضافة أصل جديد من قالب" width="1838" height="939" loading="lazy" decoding="async" />
+                <img class="tour-shot" role="tabpanel" id="ar-tour-p3" aria-labelledby="ar-tour-t3" aria-hidden="true" src="shots/en/03-add-device.webp" alt="نافذة إضافة جهاز" width="1838" height="939" loading="lazy" decoding="async" />
+                <img class="tour-shot" role="tabpanel" id="ar-tour-p4" aria-labelledby="ar-tour-t4" aria-hidden="true" src="shots/en/04-token.webp" alt="رمز الجهاز يظهر مرة واحدة" width="1838" height="939" loading="lazy" decoding="async" />
+                <img class="tour-shot" role="tabpanel" id="ar-tour-p5" aria-labelledby="ar-tour-t5" aria-hidden="true" src="shots/en/05-rule.webp" alt="صفحة القواعد وحارس الجهاز الصامت" width="1440" height="736" loading="lazy" decoding="async" />
+                <img class="tour-shot" role="tabpanel" id="ar-tour-p6" aria-labelledby="ar-tour-t6" aria-hidden="true" src="shots/en/06-alert.webp" alt="قائمة التنبيهات وحالة كل تنبيه" width="1200" height="613" loading="lazy" decoding="async" />
+                <img class="tour-shot" role="tabpanel" id="ar-tour-p7" aria-labelledby="ar-tour-t7" aria-hidden="true" src="shots/en/07-history.webp" alt="سجل القراءات مع الحد الأدنى والأعلى والمتوسط" width="960" height="490" loading="lazy" decoding="async" />
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -348,6 +467,13 @@
         </section>
 
         <section class="band band-light" id="ar-pricing">
+          <div class="fx fx-quiet" aria-hidden="true">
+            <svg class="fx-pulse" viewBox="0 0 1440 160" style="--d: 0">
+              <path class="pulse-base" pathLength="3000" d="M0 110 H170 q10 -10 20 0 H235 L245 122 L262 28 L280 138 L292 110 H330 q16 -18 32 0 H600 L610 122 L627 40 L645 138 L657 110 H700 q10 -10 20 0 H980 L990 122 L1007 24 L1025 138 L1037 110 H1075 q16 -18 32 0 H1440" />
+              <path class="pulse-glow" pathLength="3000" d="M0 110 H170 q10 -10 20 0 H235 L245 122 L262 28 L280 138 L292 110 H330 q16 -18 32 0 H600 L610 122 L627 40 L645 138 L657 110 H700 q10 -10 20 0 H980 L990 122 L1007 24 L1025 138 L1037 110 H1075 q16 -18 32 0 H1440" />
+              <path class="pulse-run" pathLength="3000" d="M0 110 H170 q10 -10 20 0 H235 L245 122 L262 28 L280 138 L292 110 H330 q16 -18 32 0 H600 L610 122 L627 40 L645 138 L657 110 H700 q10 -10 20 0 H980 L990 122 L1007 24 L1025 138 L1037 110 H1075 q16 -18 32 0 H1440" />
+            </svg>
+          </div>
           <div class="wrap">
             <div class="price-card" data-reveal>
               <span class="price-icon" aria-hidden="true">
@@ -376,6 +502,8 @@
             <span>نبض</span>
           </span>
           <span class="foot-meta">
+            <a data-product-link href="/legal/terms.html" data-copy="footer.terms">الشروط</a>
+            <a data-product-link href="/legal/privacy.html" data-copy="footer.privacy">الخصوصية</a>
             <a data-product-link href="/login" data-copy="footer.signin">تسجيل الدخول</a>
             <span data-copy="footer.copy">© 2026 نبض</span>
           </span>
@@ -400,6 +528,7 @@
             <span class="fx-orb fx-orb-b" style="--d: 0.1"></span>
             <svg class="fx-pulse" viewBox="0 0 1440 160" style="--d: 0.07">
               <path class="pulse-base" pathLength="3000" d="M0 110 H170 q10 -10 20 0 H235 L245 122 L262 28 L280 138 L292 110 H330 q16 -18 32 0 H600 L610 122 L627 40 L645 138 L657 110 H700 q10 -10 20 0 H980 L990 122 L1007 24 L1025 138 L1037 110 H1075 q16 -18 32 0 H1440" />
+              <path class="pulse-glow" pathLength="3000" d="M0 110 H170 q10 -10 20 0 H235 L245 122 L262 28 L280 138 L292 110 H330 q16 -18 32 0 H600 L610 122 L627 40 L645 138 L657 110 H700 q10 -10 20 0 H980 L990 122 L1007 24 L1025 138 L1037 110 H1075 q16 -18 32 0 H1440" />
               <path class="pulse-run" pathLength="3000" d="M0 110 H170 q10 -10 20 0 H235 L245 122 L262 28 L280 138 L292 110 H330 q16 -18 32 0 H600 L610 122 L627 40 L645 138 L657 110 H700 q10 -10 20 0 H980 L990 122 L1007 24 L1025 138 L1037 110 H1075 q16 -18 32 0 H1440" />
             </svg>
           </div>
@@ -487,7 +616,7 @@
                     </div>
                     <div class="kpi">
                       <span class="kpi-label">Devices</span>
-                      <span class="kpi-value">3<span class="kpi-unit">reporting</span></span>
+                      <span class="kpi-value">2<span class="kpi-unit">reporting</span></span>
                       <span class="kpi-meta">Last reading 2 min ago</span>
                     </div>
                   </div>
@@ -574,7 +703,18 @@
 
             <div class="feature-grid">
               <article class="feature" data-reveal>
-                <span class="feature-icon icon-amber" aria-hidden="true">
+              <div class="feature-art fa-silent" aria-hidden="true">
+                <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice">
+                  <line class="fa-limit" x1="0" y1="26" x2="320" y2="26" />
+                  <rect class="fa-gap" x="150" y="0" width="80" height="120" />
+                  <path class="fa-line fa-draw" pathLength="1" d="M0 80 C24 64 46 90 74 76 S122 58 150 72" />
+                  <line class="fa-dash" x1="150" y1="72" x2="230" y2="72" />
+                  <path class="fa-line fa-draw fa-late" pathLength="1" d="M230 74 C254 62 280 86 320 68" />
+                  <circle class="fa-ring" cx="150" cy="72" r="5" />
+                  <circle class="fa-dot" cx="150" cy="72" r="5" />
+                </svg>
+              </div>
+              <span class="feature-icon icon-amber" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M3 3l18 18" />
                     <path d="M18 8a6 6 0 0 0-9.3-5" />
@@ -590,7 +730,14 @@
               </article>
 
               <article class="feature" data-reveal>
-                <span class="feature-icon icon-blue" aria-hidden="true">
+              <div class="feature-art fa-history" aria-hidden="true">
+                <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice">
+                  <line class="fa-tick" x1="64" y1="0" x2="64" y2="120" /><line class="fa-tick" x1="128" y1="0" x2="128" y2="120" /><line class="fa-tick" x1="192" y1="0" x2="192" y2="120" /><line class="fa-tick" x1="256" y1="0" x2="256" y2="120" />
+                  <path class="fa-band" d="M0 66 C30 40 60 78 95 48 S160 68 190 38 S260 74 320 46 L320 92 C280 110 250 80 200 100 S130 94 95 84 S30 108 0 96 Z" />
+                  <path class="fa-line fa-draw" pathLength="1" d="M0 82 C30 62 60 80 95 66 S160 80 190 66 S260 88 320 68" />
+                </svg>
+              </div>
+              <span class="feature-icon icon-blue" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M3 12a9 9 0 1 0 3-6.7" />
                     <path d="M3 3v6h6" />
@@ -604,7 +751,18 @@
               </article>
 
               <article class="feature" data-reveal>
-                <span class="feature-icon icon-teal" aria-hidden="true">
+              <div class="feature-art fa-iso" aria-hidden="true">
+                <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice">
+                  <rect class="fa-tile" x="16" y="20" width="126" height="80" rx="14" />
+                  <rect class="fa-tile" x="178" y="20" width="126" height="80" rx="14" />
+                  <rect class="fa-bar" x="32" y="38" width="76" height="8" rx="4" /><rect class="fa-bar" x="32" y="56" width="54" height="8" rx="4" /><rect class="fa-bar" x="32" y="74" width="66" height="8" rx="4" />
+                  <rect class="fa-bar" x="194" y="38" width="62" height="8" rx="4" /><rect class="fa-bar" x="194" y="56" width="80" height="8" rx="4" /><rect class="fa-bar" x="194" y="74" width="48" height="8" rx="4" />
+                  <line class="fa-wall" x1="160" y1="6" x2="160" y2="114" />
+                  <circle class="fa-lock" cx="160" cy="60" r="14" />
+                  <path class="fa-check" pathLength="1" d="M153 60 l5 5 9 -10" />
+                </svg>
+              </div>
+              <span class="feature-icon icon-teal" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                     <path class="draw-check" pathLength="1" d="M9 12l2 2 4-4" />
@@ -615,6 +773,52 @@
                   Each workspace's data is isolated in the database, and that isolation is tested automatically.
                 </p>
               </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="journey" data-journey data-stage="5" id="en-journey">
+          <div class="journey-track">
+            <div class="journey-stage">
+              <div class="wrap">
+                <div class="section-head" data-reveal>
+                  <h2 data-copy="journey.title">From reading to resolved</h2>
+                </div>
+                <div class="journey-grid">
+                  <ol class="journey-steps">
+              <li data-step="1"><span class="js-n" aria-hidden="true">01</span><span class="js-label" data-copy="journey.s1">Reading</span></li>
+              <li data-step="2"><span class="js-n" aria-hidden="true">02</span><span class="js-label" data-copy="journey.s2">Device silent</span></li>
+              <li data-step="3"><span class="js-n" aria-hidden="true">03</span><span class="js-label" data-copy="journey.s3">Alert</span></li>
+              <li data-step="4"><span class="js-n" aria-hidden="true">04</span><span class="js-label" data-copy="journey.s4">Acknowledged</span></li>
+              <li data-step="5"><span class="js-n" aria-hidden="true">05</span><span class="js-label" data-copy="journey.s5">Resolved</span></li>
+                  </ol>
+                  <div class="journey-visual" aria-hidden="true">
+                    <div class="jv-bar">
+                      <span class="jv-asset" data-copy="journey.alert.asset">Cold room 2</span>
+                      <span class="jv-health"></span>
+                    </div>
+                    <div class="jv-chart">
+                      <svg viewBox="0 0 560 200" preserveAspectRatio="none">
+                        <line class="jv-limit" x1="0" y1="36" x2="560" y2="36" />
+                        <rect class="jv-gap" x="330" y="0" width="120" height="200" />
+                        <path class="jv-seg-a" d="M0 118 C40 100 70 128 110 114 S180 90 220 108 S290 120 330 106" fill="none" />
+                        <line class="jv-gapline" x1="330" y1="106" x2="450" y2="106" />
+                        <path class="jv-seg-b" pathLength="1" d="M450 108 C480 96 510 120 560 104" fill="none" />
+                      </svg>
+                      <span class="jv-dot jv-dot-a"></span>
+                      <span class="jv-dot jv-dot-b"></span>
+                    </div>
+                    <div class="jv-alert">
+                      <div class="jv-alert-head">
+                        <span class="jv-alert-title" data-copy="journey.alert.title">Silent device</span>
+                        <span class="jv-pill"><span class="jv-st jv-st-open" data-copy="journey.status.open">Open</span><span class="jv-st jv-st-ack" data-copy="journey.status.ack">Acknowledged</span><span class="jv-st jv-st-done" data-copy="journey.status.done">Resolved</span></span>
+                      </div>
+                      <div class="jv-chips"><span class="jv-chip" data-copy="journey.chip.app">In-app</span><span class="jv-chip" data-copy="journey.chip.email">Email</span><span class="jv-chip" data-copy="journey.chip.telegram">Telegram</span></div>
+                    </div>
+                    <ul class="jv-events"><li class="jv-ev jv-ev-1"><span class="jv-time num" dir="ltr">02:14</span><span data-copy="journey.ev.open">Open</span></li><li class="jv-ev jv-ev-2"><span class="jv-time num" dir="ltr">02:21</span><span data-copy="journey.ev.ack">Acknowledged</span></li><li class="jv-ev jv-ev-3"><span class="jv-time num" dir="ltr">02:47</span><span data-copy="journey.ev.done">Resolved</span></li></ul>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -643,6 +847,37 @@
                 <p data-copy="how.step4.body">The alert arrives in the app.</p>
               </li>
             </ol>
+          </div>
+        </section>
+
+        <section class="band tour" data-tour id="en-tour">
+          <div class="wrap">
+            <div class="section-head" data-reveal>
+              <h2 data-copy="tour.title">Product tour</h2>
+            </div>
+            <div class="tour-grid" data-reveal>
+              <div class="tour-tabs" role="tablist" aria-orientation="vertical">
+              <button type="button" role="tab" class="tour-tab is-on" id="en-tour-t1" aria-controls="en-tour-p1" aria-selected="true" tabindex="0"><span class="tt-n" aria-hidden="true">01</span><span class="tt-label" data-copy="tour.t1">Overview</span><i class="tt-bar" aria-hidden="true"></i></button>
+              <button type="button" role="tab" class="tour-tab" id="en-tour-t2" aria-controls="en-tour-p2" aria-selected="false" tabindex="-1"><span class="tt-n" aria-hidden="true">02</span><span class="tt-label" data-copy="tour.t2">Add asset</span><i class="tt-bar" aria-hidden="true"></i></button>
+              <button type="button" role="tab" class="tour-tab" id="en-tour-t3" aria-controls="en-tour-p3" aria-selected="false" tabindex="-1"><span class="tt-n" aria-hidden="true">03</span><span class="tt-label" data-copy="tour.t3">Add device</span><i class="tt-bar" aria-hidden="true"></i></button>
+              <button type="button" role="tab" class="tour-tab" id="en-tour-t4" aria-controls="en-tour-p4" aria-selected="false" tabindex="-1"><span class="tt-n" aria-hidden="true">04</span><span class="tt-label" data-copy="tour.t4">Device token</span><i class="tt-bar" aria-hidden="true"></i></button>
+              <button type="button" role="tab" class="tour-tab" id="en-tour-t5" aria-controls="en-tour-p5" aria-selected="false" tabindex="-1"><span class="tt-n" aria-hidden="true">05</span><span class="tt-label" data-copy="tour.t5">Rules</span><i class="tt-bar" aria-hidden="true"></i></button>
+              <button type="button" role="tab" class="tour-tab" id="en-tour-t6" aria-controls="en-tour-p6" aria-selected="false" tabindex="-1"><span class="tt-n" aria-hidden="true">06</span><span class="tt-label" data-copy="tour.t6">Alerts</span><i class="tt-bar" aria-hidden="true"></i></button>
+              <button type="button" role="tab" class="tour-tab" id="en-tour-t7" aria-controls="en-tour-p7" aria-selected="false" tabindex="-1"><span class="tt-n" aria-hidden="true">07</span><span class="tt-label" data-copy="tour.t7">History</span><i class="tt-bar" aria-hidden="true"></i></button>
+              </div>
+              <div class="tour-frame">
+                <div class="tour-chrome" aria-hidden="true"><i></i><i></i><i></i></div>
+                <div class="tour-shots">
+                <img class="tour-shot is-on" role="tabpanel" id="en-tour-p1" aria-labelledby="en-tour-t1" src="shots/en/01-overview.webp" alt="Overview: live status of every asset" width="1200" height="613" loading="lazy" decoding="async" />
+                <img class="tour-shot" role="tabpanel" id="en-tour-p2" aria-labelledby="en-tour-t2" aria-hidden="true" src="shots/en/02-add-asset.webp" alt="New asset dialog with a template" width="1838" height="939" loading="lazy" decoding="async" />
+                <img class="tour-shot" role="tabpanel" id="en-tour-p3" aria-labelledby="en-tour-t3" aria-hidden="true" src="shots/en/03-add-device.webp" alt="New device dialog" width="1838" height="939" loading="lazy" decoding="async" />
+                <img class="tour-shot" role="tabpanel" id="en-tour-p4" aria-labelledby="en-tour-t4" aria-hidden="true" src="shots/en/04-token.webp" alt="Device token shown once" width="1838" height="939" loading="lazy" decoding="async" />
+                <img class="tour-shot" role="tabpanel" id="en-tour-p5" aria-labelledby="en-tour-t5" aria-hidden="true" src="shots/en/05-rule.webp" alt="Rules page with the offline guard" width="1440" height="736" loading="lazy" decoding="async" />
+                <img class="tour-shot" role="tabpanel" id="en-tour-p6" aria-labelledby="en-tour-t6" aria-hidden="true" src="shots/en/06-alert.webp" alt="Alerts list with each alert’s status" width="1200" height="613" loading="lazy" decoding="async" />
+                <img class="tour-shot" role="tabpanel" id="en-tour-p7" aria-labelledby="en-tour-t7" aria-hidden="true" src="shots/en/07-history.webp" alt="Reading history with min, max and average" width="960" height="490" loading="lazy" decoding="async" />
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -717,6 +952,13 @@
         </section>
 
         <section class="band band-light" id="en-pricing">
+          <div class="fx fx-quiet" aria-hidden="true">
+            <svg class="fx-pulse" viewBox="0 0 1440 160" style="--d: 0">
+              <path class="pulse-base" pathLength="3000" d="M0 110 H170 q10 -10 20 0 H235 L245 122 L262 28 L280 138 L292 110 H330 q16 -18 32 0 H600 L610 122 L627 40 L645 138 L657 110 H700 q10 -10 20 0 H980 L990 122 L1007 24 L1025 138 L1037 110 H1075 q16 -18 32 0 H1440" />
+              <path class="pulse-glow" pathLength="3000" d="M0 110 H170 q10 -10 20 0 H235 L245 122 L262 28 L280 138 L292 110 H330 q16 -18 32 0 H600 L610 122 L627 40 L645 138 L657 110 H700 q10 -10 20 0 H980 L990 122 L1007 24 L1025 138 L1037 110 H1075 q16 -18 32 0 H1440" />
+              <path class="pulse-run" pathLength="3000" d="M0 110 H170 q10 -10 20 0 H235 L245 122 L262 28 L280 138 L292 110 H330 q16 -18 32 0 H600 L610 122 L627 40 L645 138 L657 110 H700 q10 -10 20 0 H980 L990 122 L1007 24 L1025 138 L1037 110 H1075 q16 -18 32 0 H1440" />
+            </svg>
+          </div>
           <div class="wrap">
             <div class="price-card" data-reveal>
               <span class="price-icon" aria-hidden="true">
@@ -745,6 +987,8 @@
             <span>Nabd</span>
           </span>
           <span class="foot-meta">
+            <a data-product-link href="/legal/terms.html" data-copy="footer.terms">Terms</a>
+            <a data-product-link href="/legal/privacy.html" data-copy="footer.privacy">Privacy</a>
             <a data-product-link href="/login" data-copy="footer.signin">Sign in</a>
             <span data-copy="footer.copy">© 2026 Nabd</span>
           </span>

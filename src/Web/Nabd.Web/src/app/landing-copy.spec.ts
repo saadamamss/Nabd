@@ -192,13 +192,21 @@ describe('landing page copy', () => {
     expect(blockOf('en').match(/<div[^>]*data-lang="en"[^>]*>/)?.[0]).toContain('dir="ltr"');
   });
 
-  it('waits for spec 04 before linking terms or privacy', () => {
+  it('links the terms and privacy pages, which spec 04 shipped', () => {
     for (const lang of LANGS) {
       const footer = blockOf(lang).slice(blockOf(lang).indexOf('<footer'));
       const links = [...footer.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
 
-      for (const link of links) {
-        expect(link).not.toMatch(/terms|privacy|legal/i);
+      // the pages exist at the app's origin; the footer must point at them, not past them
+      expect(links, `${lang} links the terms`).toContain('/legal/terms.html');
+      expect(links, `${lang} links privacy`).toContain('/legal/privacy.html');
+
+      // and every in-app link is rewritten by main.js, so none may be a bare relative path
+      const anchored = [...footer.matchAll(/<a\b[^>]*href="\/[^"]*"[^>]*>/g)].map((m) => m[0]);
+      for (const anchor of anchored) {
+        expect(anchor, `${lang}: a root-relative link must carry data-product-link`).toContain(
+          'data-product-link',
+        );
       }
     }
   });
