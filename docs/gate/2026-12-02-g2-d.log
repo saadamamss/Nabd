@@ -1,0 +1,102 @@
+# G2 drill (d) — feedback wall (nabd_app must never SELECT feedback.messages)
+# branch: gate-p5-spec10  HEAD: e093311
+# strip: db/migrations/0030__feedback.sql — inject 'GRANT SELECT ON feedback.messages TO nabd_app' (the careless future migration; the suite applies the real files, so the file is the only lane that reaches the test DB)
+# test: FeedbackTests.the_grants_are_least_privilege_and_the_hash_table_stays_closed
+# started: 2026-12-02T04:44:28+02:00
+
+=== STRIP DIFF ===
+diff --git a/db/migrations/0030__feedback.sql b/db/migrations/0030__feedback.sql
+index dce78dd..24e62bd 100644
+--- a/db/migrations/0030__feedback.sql
++++ b/db/migrations/0030__feedback.sql
+@@ -119,4 +119,5 @@ $$;
+ REVOKE ALL ON FUNCTION feedback.submit_message(uuid, uuid, text, text, text, text) FROM PUBLIC;
+ GRANT EXECUTE ON FUNCTION feedback.submit_message(uuid, uuid, text, text, text, text) TO nabd_app;
+ 
++GRANT SELECT ON feedback.messages TO nabd_app;
+ COMMIT;
+
+=== RED RUN ===
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Nabd.Simulator -> /home/saad/Documents/telemetry/src/Tools/Nabd.Simulator/bin/Debug/net10.0/Nabd.Simulator.dll
+  Nabd.SharedKernel -> /home/saad/Documents/telemetry/src/SharedKernel/Nabd.SharedKernel/bin/Debug/net10.0/Nabd.SharedKernel.dll
+  Nabd.Realtime.Contracts -> /home/saad/Documents/telemetry/src/Modules/Realtime/Nabd.Realtime.Contracts/bin/Debug/net10.0/Nabd.Realtime.Contracts.dll
+  Nabd.Ingestion.Contracts -> /home/saad/Documents/telemetry/src/Modules/Ingestion/Nabd.Ingestion.Contracts/bin/Debug/net10.0/Nabd.Ingestion.Contracts.dll
+  Nabd.TelemetryStore.Contracts -> /home/saad/Documents/telemetry/src/Modules/TelemetryStore/Nabd.TelemetryStore.Contracts/bin/Debug/net10.0/Nabd.TelemetryStore.Contracts.dll
+  Nabd.Identity.Contracts -> /home/saad/Documents/telemetry/src/Modules/Identity/Nabd.Identity.Contracts/bin/Debug/net10.0/Nabd.Identity.Contracts.dll
+  Nabd.Admin.Contracts -> /home/saad/Documents/telemetry/src/Modules/Admin/Nabd.Admin.Contracts/bin/Debug/net10.0/Nabd.Admin.Contracts.dll
+  Nabd.Notifications.Contracts -> /home/saad/Documents/telemetry/src/Modules/Notifications/Nabd.Notifications.Contracts/bin/Debug/net10.0/Nabd.Notifications.Contracts.dll
+  Nabd.Admin -> /home/saad/Documents/telemetry/src/Modules/Admin/Nabd.Admin/bin/Debug/net10.0/Nabd.Admin.dll
+  Nabd.Identity -> /home/saad/Documents/telemetry/src/Modules/Identity/Nabd.Identity/bin/Debug/net10.0/Nabd.Identity.dll
+  Nabd.Assets.Contracts -> /home/saad/Documents/telemetry/src/Modules/Assets/Nabd.Assets.Contracts/bin/Debug/net10.0/Nabd.Assets.Contracts.dll
+  Nabd.TelemetryStore -> /home/saad/Documents/telemetry/src/Modules/TelemetryStore/Nabd.TelemetryStore/bin/Debug/net10.0/Nabd.TelemetryStore.dll
+  Nabd.Feedback.Contracts -> /home/saad/Documents/telemetry/src/Modules/Feedback/Nabd.Feedback.Contracts/bin/Debug/net10.0/Nabd.Feedback.Contracts.dll
+  Nabd.Assets -> /home/saad/Documents/telemetry/src/Modules/Assets/Nabd.Assets/bin/Debug/net10.0/Nabd.Assets.dll
+  Nabd.Ingestion -> /home/saad/Documents/telemetry/src/Modules/Ingestion/Nabd.Ingestion/bin/Debug/net10.0/Nabd.Ingestion.dll
+  Nabd.Rules.Contracts -> /home/saad/Documents/telemetry/src/Modules/Rules/Nabd.Rules.Contracts/bin/Debug/net10.0/Nabd.Rules.Contracts.dll
+  Nabd.BootstrapPlatformAdmin -> /home/saad/Documents/telemetry/src/Tools/Nabd.BootstrapPlatformAdmin/bin/Debug/net10.0/Nabd.BootstrapPlatformAdmin.dll
+  Nabd.Feedback -> /home/saad/Documents/telemetry/src/Modules/Feedback/Nabd.Feedback/bin/Debug/net10.0/Nabd.Feedback.dll
+  Nabd.Rules -> /home/saad/Documents/telemetry/src/Modules/Rules/Nabd.Rules/bin/Debug/net10.0/Nabd.Rules.dll
+  Nabd.Alerting.Contracts -> /home/saad/Documents/telemetry/src/Modules/Alerting/Nabd.Alerting.Contracts/bin/Debug/net10.0/Nabd.Alerting.Contracts.dll
+  Nabd.Realtime -> /home/saad/Documents/telemetry/src/Modules/Realtime/Nabd.Realtime/bin/Debug/net10.0/Nabd.Realtime.dll
+  Nabd.Alerting -> /home/saad/Documents/telemetry/src/Modules/Alerting/Nabd.Alerting/bin/Debug/net10.0/Nabd.Alerting.dll
+  Nabd.Notifications -> /home/saad/Documents/telemetry/src/Modules/Notifications/Nabd.Notifications/bin/Debug/net10.0/Nabd.Notifications.dll
+  Nabd.ProcessingHost -> /home/saad/Documents/telemetry/src/Hosts/Nabd.ProcessingHost/bin/Debug/net10.0/Nabd.ProcessingHost.dll
+  Nabd.ApiHost -> /home/saad/Documents/telemetry/src/Hosts/Nabd.ApiHost/bin/Debug/net10.0/Nabd.ApiHost.dll
+  Nabd.IsolationSuite -> /home/saad/Documents/telemetry/tests/Nabd.IsolationSuite/bin/Debug/net10.0/Nabd.IsolationSuite.dll
+Test run for /home/saad/Documents/telemetry/tests/Nabd.IsolationSuite/bin/Debug/net10.0/Nabd.IsolationSuite.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:06.63]     Nabd.IsolationSuite.FeedbackTests.the_grants_are_least_privilege_and_the_hash_table_stays_closed [FAIL]
+  Failed Nabd.IsolationSuite.FeedbackTests.the_grants_are_least_privilege_and_the_hash_table_stays_closed [14 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: False
+Actual:   True
+  Stack Trace:
+     at Nabd.IsolationSuite.FeedbackTests.the_grants_are_least_privilege_and_the_hash_table_stays_closed() in /home/saad/Documents/telemetry/tests/Nabd.IsolationSuite/FeedbackTests.cs:line 316
+--- End of stack trace from previous location ---
+
+Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 37 ms - Nabd.IsolationSuite.dll (net10.0)
+
+regression exit code: 1
+=== RESTORE (git checkout -- 0030) ===
+diff after restore (must be empty):
+
+=== GREEN RUN ===
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Nabd.Simulator -> /home/saad/Documents/telemetry/src/Tools/Nabd.Simulator/bin/Debug/net10.0/Nabd.Simulator.dll
+  Nabd.SharedKernel -> /home/saad/Documents/telemetry/src/SharedKernel/Nabd.SharedKernel/bin/Debug/net10.0/Nabd.SharedKernel.dll
+  Nabd.Identity.Contracts -> /home/saad/Documents/telemetry/src/Modules/Identity/Nabd.Identity.Contracts/bin/Debug/net10.0/Nabd.Identity.Contracts.dll
+  Nabd.Identity -> /home/saad/Documents/telemetry/src/Modules/Identity/Nabd.Identity/bin/Debug/net10.0/Nabd.Identity.dll
+  Nabd.Realtime.Contracts -> /home/saad/Documents/telemetry/src/Modules/Realtime/Nabd.Realtime.Contracts/bin/Debug/net10.0/Nabd.Realtime.Contracts.dll
+  Nabd.Admin.Contracts -> /home/saad/Documents/telemetry/src/Modules/Admin/Nabd.Admin.Contracts/bin/Debug/net10.0/Nabd.Admin.Contracts.dll
+  Nabd.Ingestion.Contracts -> /home/saad/Documents/telemetry/src/Modules/Ingestion/Nabd.Ingestion.Contracts/bin/Debug/net10.0/Nabd.Ingestion.Contracts.dll
+  Nabd.TelemetryStore.Contracts -> /home/saad/Documents/telemetry/src/Modules/TelemetryStore/Nabd.TelemetryStore.Contracts/bin/Debug/net10.0/Nabd.TelemetryStore.Contracts.dll
+  Nabd.Notifications.Contracts -> /home/saad/Documents/telemetry/src/Modules/Notifications/Nabd.Notifications.Contracts/bin/Debug/net10.0/Nabd.Notifications.Contracts.dll
+  Nabd.Assets.Contracts -> /home/saad/Documents/telemetry/src/Modules/Assets/Nabd.Assets.Contracts/bin/Debug/net10.0/Nabd.Assets.Contracts.dll
+  Nabd.Feedback.Contracts -> /home/saad/Documents/telemetry/src/Modules/Feedback/Nabd.Feedback.Contracts/bin/Debug/net10.0/Nabd.Feedback.Contracts.dll
+  Nabd.BootstrapPlatformAdmin -> /home/saad/Documents/telemetry/src/Tools/Nabd.BootstrapPlatformAdmin/bin/Debug/net10.0/Nabd.BootstrapPlatformAdmin.dll
+  Nabd.Admin -> /home/saad/Documents/telemetry/src/Modules/Admin/Nabd.Admin/bin/Debug/net10.0/Nabd.Admin.dll
+  Nabd.Rules.Contracts -> /home/saad/Documents/telemetry/src/Modules/Rules/Nabd.Rules.Contracts/bin/Debug/net10.0/Nabd.Rules.Contracts.dll
+  Nabd.TelemetryStore -> /home/saad/Documents/telemetry/src/Modules/TelemetryStore/Nabd.TelemetryStore/bin/Debug/net10.0/Nabd.TelemetryStore.dll
+  Nabd.Alerting.Contracts -> /home/saad/Documents/telemetry/src/Modules/Alerting/Nabd.Alerting.Contracts/bin/Debug/net10.0/Nabd.Alerting.Contracts.dll
+  Nabd.Assets -> /home/saad/Documents/telemetry/src/Modules/Assets/Nabd.Assets/bin/Debug/net10.0/Nabd.Assets.dll
+  Nabd.Rules -> /home/saad/Documents/telemetry/src/Modules/Rules/Nabd.Rules/bin/Debug/net10.0/Nabd.Rules.dll
+  Nabd.Ingestion -> /home/saad/Documents/telemetry/src/Modules/Ingestion/Nabd.Ingestion/bin/Debug/net10.0/Nabd.Ingestion.dll
+  Nabd.Alerting -> /home/saad/Documents/telemetry/src/Modules/Alerting/Nabd.Alerting/bin/Debug/net10.0/Nabd.Alerting.dll
+  Nabd.Feedback -> /home/saad/Documents/telemetry/src/Modules/Feedback/Nabd.Feedback/bin/Debug/net10.0/Nabd.Feedback.dll
+  Nabd.Realtime -> /home/saad/Documents/telemetry/src/Modules/Realtime/Nabd.Realtime/bin/Debug/net10.0/Nabd.Realtime.dll
+  Nabd.Notifications -> /home/saad/Documents/telemetry/src/Modules/Notifications/Nabd.Notifications/bin/Debug/net10.0/Nabd.Notifications.dll
+  Nabd.ProcessingHost -> /home/saad/Documents/telemetry/src/Hosts/Nabd.ProcessingHost/bin/Debug/net10.0/Nabd.ProcessingHost.dll
+  Nabd.ApiHost -> /home/saad/Documents/telemetry/src/Hosts/Nabd.ApiHost/bin/Debug/net10.0/Nabd.ApiHost.dll
+  Nabd.IsolationSuite -> /home/saad/Documents/telemetry/tests/Nabd.IsolationSuite/bin/Debug/net10.0/Nabd.IsolationSuite.dll
+Test run for /home/saad/Documents/telemetry/tests/Nabd.IsolationSuite/bin/Debug/net10.0/Nabd.IsolationSuite.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1, Duration: 36 ms - Nabd.IsolationSuite.dll (net10.0)
+
+restored exit code: 0
+tracked tree after drill (must be empty):
+# finished: 2026-12-02T04:45:07+02:00

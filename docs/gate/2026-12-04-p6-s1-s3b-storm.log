@@ -1,0 +1,127 @@
+=== S3 re-measure under Sustained — fleet up 2026-12-04T02:28:04Z (epoch 1796351284) ===
+tenant 2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e (writing) · asset 54b8922b-915a-4fa2-a3a8-7df015dddee5 · channel temperature
+migrations: 0044 (cleanup) + 0045 (device-scoped tail) + 0046 (materialized prefix)
+
+## at fleet+301 s — watermark / tail
+2026-12-04 02:00:00+00
+1716640
+
+## the function itself, 3 calls under the rider
+Timing is on.
+ length 
+--------
+  85640
+(1 row)
+
+Time: 70.984 ms
+ length 
+--------
+  85640
+(1 row)
+
+Time: 18.340 ms
+ length 
+--------
+  85640
+(1 row)
+
+Time: 12.746 ms
+
+## EXPLAIN (ANALYZE, BUFFERS) — the S3 split as compiled, watermark 2026-12-04 02:00:00+00
+## (prefix = materialized rows < watermark; tail = raw rows >= watermark, asset devices only)
+                                                                                                                                                                     QUERY PLAN                                                                                                                                                                      
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate  (cost=6114.33..6122.95 rows=200 width=64) (actual time=1.680..2.184 rows=686 loops=1)
+   Group Key: (time_bucket('01:00:00'::interval, _materialized_hypertable_2.bucket, 'UTC'::text, NULL::timestamp with time zone, NULL::interval))
+   Buffers: shared hit=425 read=7
+   CTE dev
+     ->  Seq Scan on devices d  (cost=0.00..6.45 rows=1 width=16) (actual time=0.007..0.026 rows=1 loops=1)
+           Filter: ((tenant_id = '2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e'::uuid) AND (asset_id = '54b8922b-915a-4fa2-a3a8-7df015dddee5'::uuid))
+           Rows Removed by Filter: 124
+           Buffers: shared hit=4
+   ->  Sort  (cost=6107.88..6108.40 rows=206 width=40) (actual time=1.667..1.703 rows=686 loops=1)
+         Sort Key: (time_bucket('01:00:00'::interval, _materialized_hypertable_2.bucket, 'UTC'::text, NULL::timestamp with time zone, NULL::interval))
+         Sort Method: quicksort  Memory: 67kB
+         Buffers: shared hit=425 read=7
+         ->  Result  (cost=0.30..6099.97 rows=206 width=40) (actual time=0.265..1.451 rows=686 loops=1)
+               Buffers: shared hit=422 read=7
+               ->  Append  (cost=0.30..6097.39 rows=206 width=40) (actual time=0.263..1.243 rows=686 loops=1)
+                     Buffers: shared hit=422 read=7
+                     ->  Nested Loop  (cost=0.30..61.56 rows=6 width=40) (actual time=0.262..1.166 rows=686 loops=1)
+                           Buffers: shared hit=418 read=7
+                           ->  HashAggregate  (cost=0.02..0.03 rows=1 width=16) (actual time=0.031..0.031 rows=1 loops=1)
+                                 Group Key: dev.id
+                                 Batches: 1  Memory Usage: 24kB
+                                 Buffers: shared hit=4
+                                 ->  CTE Scan on dev  (cost=0.00..0.02 rows=1 width=16) (actual time=0.008..0.028 rows=1 loops=1)
+                                       Buffers: shared hit=4
+                           ->  Custom Scan (ChunkAppend) on _materialized_hypertable_2  (cost=0.28..59.18 rows=235 width=56) (actual time=0.224..1.064 rows=686 loops=1)
+                                 Chunks excluded during startup: 1
+                                 Buffers: shared hit=414 read=7
+                                 ->  Index Scan using _hyper_2_32_chunk__materialized_hypertable_2_tenant_id_bucket_i on _hyper_2_32_chunk  (cost=0.28..22.18 rows=107 width=56) (actual time=0.223..0.340 rows=214 loops=1)
+                                       Index Cond: ((tenant_id = '2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e'::uuid) AND (bucket >= time_bucket('01:00:00'::interval, (now() - '30 days'::interval), 'UTC'::text, NULL::timestamp with time zone, NULL::interval)) AND (bucket < now()) AND (bucket < '2026-12-04 02:00:00+00'::timestamp with time zone))
+                                       Filter: ((channel_key = 'temperature'::text) AND (device_id = dev.id))
+                                       Buffers: shared hit=188 read=3
+                                 ->  Bitmap Heap Scan on _hyper_2_33_chunk  (cost=1.48..6.86 rows=4 width=56) (actual time=0.042..0.123 rows=232 loops=1)
+                                       Recheck Cond: ((device_id = dev.id) AND (bucket >= time_bucket('01:00:00'::interval, (now() - '30 days'::interval), 'UTC'::text, NULL::timestamp with time zone, NULL::interval)) AND (bucket < now()) AND (bucket < '2026-12-04 02:00:00+00'::timestamp with time zone))
+                                       Filter: ((tenant_id = '2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e'::uuid) AND (channel_key = 'temperature'::text))
+                                       Heap Blocks: exact=9
+                                       Buffers: shared hit=13
+                                       ->  Bitmap Index Scan on _hyper_2_33_chunk__materialized_hypertable_2_device_id_bucket_i  (cost=0.00..1.48 rows=6 width=0) (actual time=0.034..0.034 rows=232 loops=1)
+                                             Index Cond: ((device_id = dev.id) AND (bucket >= time_bucket('01:00:00'::interval, (now() - '30 days'::interval), 'UTC'::text, NULL::timestamp with time zone, NULL::interval)) AND (bucket < now()) AND (bucket < '2026-12-04 02:00:00+00'::timestamp with time zone))
+                                             Buffers: shared hit=4
+                                 ->  Index Scan using _hyper_2_34_chunk__materialized_hypertable_2_device_id_bucket_i on _hyper_2_34_chunk  (cost=0.28..23.12 rows=120 width=56) (actual time=0.227..0.541 rows=240 loops=1)
+                                       Index Cond: ((device_id = dev.id) AND (bucket >= time_bucket('01:00:00'::interval, (now() - '30 days'::interval), 'UTC'::text, NULL::timestamp with time zone, NULL::interval)) AND (bucket < now()) AND (bucket < '2026-12-04 02:00:00+00'::timestamp with time zone))
+                                       Filter: ((tenant_id = '2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e'::uuid) AND (channel_key = 'temperature'::text))
+                                       Buffers: shared hit=211 read=4
+                                 ->  Bitmap Heap Scan on _hyper_2_41_chunk  (cost=1.43..4.62 rows=3 width=56) (actual time=0.009..0.010 rows=0 loops=1)
+                                       Recheck Cond: ((device_id = dev.id) AND (bucket >= time_bucket('01:00:00'::interval, (now() - '30 days'::interval), 'UTC'::text, NULL::timestamp with time zone, NULL::interval)) AND (bucket < now()) AND (bucket < '2026-12-04 02:00:00+00'::timestamp with time zone))
+                                       Filter: ((tenant_id = '2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e'::uuid) AND (channel_key = 'temperature'::text))
+                                       Buffers: shared hit=2
+                                       ->  Bitmap Index Scan on _hyper_2_41_chunk__materialized_hypertable_2_device_id_bucket_i  (cost=0.00..1.43 rows=3 width=0) (actual time=0.007..0.007 rows=0 loops=1)
+                                             Index Cond: ((device_id = dev.id) AND (bucket >= time_bucket('01:00:00'::interval, (now() - '30 days'::interval), 'UTC'::text, NULL::timestamp with time zone, NULL::interval)) AND (bucket < now()) AND (bucket < '2026-12-04 02:00:00+00'::timestamp with time zone))
+                                             Buffers: shared hit=2
+                     ->  HashAggregate  (cost=6031.80..6034.80 rows=200 width=40) (actual time=0.029..0.030 rows=0 loops=1)
+                           Group Key: time_bucket('01:00:00'::interval, r."time", 'UTC'::text, NULL::timestamp with time zone, NULL::interval)
+                           Batches: 1  Memory Usage: 40kB
+                           Buffers: shared hit=4
+                           ->  Nested Loop  (cost=0.58..5942.92 rows=7110 width=16) (actual time=0.029..0.029 rows=0 loops=1)
+                                 Buffers: shared hit=4
+                                 ->  HashAggregate  (cost=0.02..0.03 rows=1 width=16) (actual time=0.002..0.002 rows=1 loops=1)
+                                       Group Key: dev_1.id
+                                       Batches: 1  Memory Usage: 24kB
+                                       ->  CTE Scan on dev dev_1  (cost=0.00..0.02 rows=1 width=16) (actual time=0.000..0.001 rows=1 loops=1)
+                                 ->  Custom Scan (ChunkAppend) on readings r  (cost=0.56..5806.62 rows=11850 width=32) (actual time=0.025..0.025 rows=0 loops=1)
+                                       Order: r.device_id
+                                       Chunks excluded during startup: 0
+                                       Buffers: shared hit=4
+                                       ->  Index Scan using _hyper_1_42_chunk_readings_history_idx on _hyper_1_42_chunk r_1  (cost=0.56..5806.62 rows=11850 width=32) (actual time=0.025..0.025 rows=0 loops=1)
+                                             Index Cond: ((tenant_id = '2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e'::uuid) AND (device_id = dev_1.id) AND ("time" >= '2026-12-04 02:00:00+00'::timestamp with time zone) AND ("time" < now()))
+                                             Filter: (channel_key = 'temperature'::text)
+                                             Buffers: shared hit=4
+ Planning:
+   Buffers: shared hit=1765 read=4
+ Planning Time: 16.951 ms
+ Execution Time: 2.843 ms
+(72 rows)
+
+
+## index scans BEFORE the door storm
+history_idx|1169|1995546
+other|8066464|1037341
+time_idx|20950|2602550218
+
+## the door, 500 x 10, writing tenant, under the rider — start 2026-12-04T02:33:06Z (fleet+302 s)
+door    GET /api/v1/assets/54b8922b-915a-4fa2-a3a8-7df015dddee5/history?channel=temperature
+range   2026-11-04T02:33:06Z → 2026-12-04T02:33:06Z  (30.0 d)
+sample  500 requests · 10 concurrent · 5.79 s · 86 req/s · failures 0
+p50 106 ms · p95 164 ms · p99 453 ms · max 460 ms · body 78923 B
+door storm exit 0 at 2026-12-04T02:33:12Z (fleet+308 s)
+
+## index scans AFTER the door storm
+history_idx|1643|1995546
+other|8079383|1037341
+time_idx|21000|2602550268
+
+## tail after the door storm
+1732000

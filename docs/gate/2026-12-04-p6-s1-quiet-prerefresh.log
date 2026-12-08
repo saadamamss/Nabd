@@ -1,0 +1,107 @@
+# P6 spec 01 S1 — quiet capture BEFORE any refresh (tail large). env: dev rig, 2026-12-04T00:35:13Z
+
+## tail size (watermark -> now)
+2026-12-03 04:00:00+00
+2171414
+
+## EXPLAIN (ANALYZE, BUFFERS) — the hourly branch, 30-day window, writing asset
+                                                                                                                                                                                                                                                                                                 QUERY PLAN                                                                                                                                                                                                                                                                                                 
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate  (cost=57228.13..57228.55 rows=10 width=64) (actual time=860.482..865.983 rows=688 loops=1)
+   Group Key: (time_bucket('01:00:00'::interval, "*SELECT* 1".bucket, 'UTC'::text, NULL::timestamp with time zone, NULL::interval))
+   Buffers: shared hit=4950 read=24643
+   ->  Sort  (cost=57228.13..57228.15 rows=10 width=40) (actual time=860.472..865.540 rows=688 loops=1)
+         Sort Key: (time_bucket('01:00:00'::interval, "*SELECT* 1".bucket, 'UTC'::text, NULL::timestamp with time zone, NULL::interval))
+         Sort Method: quicksort  Memory: 68kB
+         Buffers: shared hit=4950 read=24643
+         ->  Nested Loop  (cost=0.28..57227.96 rows=10 width=40) (actual time=0.219..865.309 rows=688 loops=1)
+               Join Filter: (d.id = "*SELECT* 1".device_id)
+               Rows Removed by Join Filter: 481
+               Buffers: shared hit=4947 read=24643
+               ->  Seq Scan on devices d  (cost=0.00..6.45 rows=1 width=16) (actual time=0.010..0.033 rows=1 loops=1)
+                     Filter: ((tenant_id = '2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e'::uuid) AND (asset_id = '54b8922b-915a-4fa2-a3a8-7df015dddee5'::uuid))
+                     Rows Removed by Filter: 124
+                     Buffers: shared hit=4
+               ->  Append  (cost=0.28..57196.28 rows=2017 width=56) (actual time=0.202..865.000 rows=1169 loops=1)
+                     Buffers: shared hit=4943 read=24643
+                     ->  Subquery Scan on "*SELECT* 1"  (cost=0.28..89.13 rows=931 width=56) (actual time=0.201..1.056 rows=929 loops=1)
+                           Buffers: shared hit=615 read=11
+                           ->  Custom Scan (ChunkAppend) on _materialized_hypertable_2  (cost=0.28..79.82 rows=931 width=84) (actual time=0.200..0.945 rows=929 loops=1)
+                                 Chunks excluded during startup: 1
+                                 Buffers: shared hit=615 read=11
+                                 ->  Index Scan using _hyper_2_32_chunk__materialized_hypertable_2_tenant_id_bucket_i on _hyper_2_32_chunk  (cost=0.28..21.70 rows=216 width=84) (actual time=0.200..0.295 rows=216 loops=1)
+                                       Index Cond: ((tenant_id = '2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e'::uuid) AND (bucket < '2026-12-03 04:00:00+00'::timestamp with time zone) AND (bucket >= time_bucket('01:00:00'::interval, (now() - '30 days'::interval), 'UTC'::text, NULL::timestamp with time zone, NULL::interval)) AND (bucket < now()))
+                                       Filter: (channel_key = 'temperature'::text)
+                                       Buffers: shared hit=190 read=3
+                                 ->  Index Scan using _hyper_2_33_chunk__materialized_hypertable_2_tenant_id_bucket_i on _hyper_2_33_chunk  (cost=0.29..30.78 rows=473 width=84) (actual time=0.146..0.312 rows=473 loops=1)
+                                       Index Cond: ((tenant_id = '2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e'::uuid) AND (bucket < '2026-12-03 04:00:00+00'::timestamp with time zone) AND (bucket >= time_bucket('01:00:00'::interval, (now() - '30 days'::interval), 'UTC'::text, NULL::timestamp with time zone, NULL::interval)) AND (bucket < now()))
+                                       Filter: (channel_key = 'temperature'::text)
+                                       Buffers: shared hit=212 read=4
+                                 ->  Index Scan using _hyper_2_34_chunk__materialized_hypertable_2_tenant_id_bucket_i on _hyper_2_34_chunk  (cost=0.28..22.56 rows=240 width=84) (actual time=0.151..0.257 rows=240 loops=1)
+                                       Index Cond: ((tenant_id = '2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e'::uuid) AND (bucket < '2026-12-03 04:00:00+00'::timestamp with time zone) AND (bucket >= time_bucket('01:00:00'::interval, (now() - '30 days'::interval), 'UTC'::text, NULL::timestamp with time zone, NULL::interval)) AND (bucket < now()))
+                                       Filter: (channel_key = 'temperature'::text)
+                                       Buffers: shared hit=211 read=4
+                                 ->  Index Scan using _hyper_2_41_chunk__materialized_hypertable_2_channel_key_bucket on _hyper_2_41_chunk  (cost=0.16..2.39 rows=1 width=104) (actual time=0.015..0.015 rows=0 loops=1)
+                                       Index Cond: ((channel_key = 'temperature'::text) AND (bucket < '2026-12-03 04:00:00+00'::timestamp with time zone) AND (bucket >= time_bucket('01:00:00'::interval, (now() - '30 days'::interval), 'UTC'::text, NULL::timestamp with time zone, NULL::interval)) AND (bucket < now()))
+                                       Filter: (tenant_id = '2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e'::uuid)
+                                       Rows Removed by Filter: 2
+                                       Buffers: shared hit=2
+                     ->  Subquery Scan on "*SELECT* 2"  (cost=57069.91..57097.06 rows=1086 width=56) (actual time=858.767..863.869 rows=240 loops=1)
+                           Buffers: shared hit=4328 read=24632
+                           ->  Finalize HashAggregate  (cost=57069.91..57086.20 rows=1086 width=84) (actual time=858.766..863.848 rows=240 loops=1)
+                                 Group Key: (time_bucket('01:00:00'::interval, readings."time", 'UTC'::text, NULL::timestamp with time zone, NULL::interval)), readings.device_id
+                                 Batches: 1  Memory Usage: 193kB
+                                 Buffers: shared hit=4328 read=24632
+                                 ->  Gather  (cost=1000.00..56972.17 rows=6516 width=108) (actual time=853.981..863.404 rows=712 loops=1)
+                                       Workers Planned: 3
+                                       Workers Launched: 3
+                                       Buffers: shared hit=4328 read=24632
+                                       ->  Parallel Custom Scan (ChunkAppend) on readings  (cost=0.00..55320.57 rows=2172 width=108) (actual time=849.365..851.591 rows=178 loops=4)
+                                             Chunks excluded during startup: 0
+                                             Buffers: shared hit=4328 read=24632
+                                             ->  Partial HashAggregate  (cost=27804.28..27817.86 rows=1086 width=108) (actual time=849.210..849.238 rows=120 loops=2)
+                                                   Group Key: time_bucket('01:00:00'::interval, _hyper_1_42_chunk."time", 'UTC'::text, NULL::timestamp with time zone, NULL::interval), _hyper_1_42_chunk.device_id
+                                                   Batches: 1  Memory Usage: 129kB
+                                                   Buffers: shared hit=3266 read=11297
+                                                   Worker 1:  Batches: 1  Memory Usage: 129kB
+                                                   ->  Parallel Seq Scan on _hyper_1_42_chunk  (cost=0.00..27777.87 rows=1761 width=60) (actual time=0.090..720.153 rows=545933 loops=2)
+                                                         Filter: (("time" >= '2026-12-03 04:00:00+00'::timestamp with time zone) AND (tenant_id = '2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e'::uuid) AND (channel_key = 'temperature'::text) AND (time_bucket('01:00:00'::interval, "time", 'UTC'::text, NULL::timestamp with time zone, NULL::interval) < now()) AND (time_bucket('01:00:00'::interval, "time", 'UTC'::text, NULL::timestamp with time zone, NULL::interval) >= time_bucket('01:00:00'::interval, (now() - '30 days'::interval), 'UTC'::text, NULL::timestamp with time zone, NULL::interval)))
+                                                         Buffers: shared hit=3266 read=11297
+                                             ->  Partial HashAggregate  (cost=27489.14..27502.72 rows=1086 width=108) (actual time=426.927..426.956 rows=118 loops=4)
+                                                   Group Key: time_bucket('01:00:00'::interval, _hyper_1_40_chunk."time", 'UTC'::text, NULL::timestamp with time zone, NULL::interval), _hyper_1_40_chunk.device_id
+                                                   Batches: 1  Memory Usage: 129kB
+                                                   Buffers: shared hit=1062 read=13335
+                                                   Worker 0:  Batches: 1  Memory Usage: 129kB
+                                                   Worker 1:  Batches: 1  Memory Usage: 97kB
+                                                   Worker 2:  Batches: 1  Memory Usage: 129kB
+                                                   ->  Parallel Seq Scan on _hyper_1_40_chunk  (cost=0.00..27463.03 rows=1741 width=60) (actual time=0.038..362.865 rows=269887 loops=4)
+                                                         Filter: (("time" >= '2026-12-03 04:00:00+00'::timestamp with time zone) AND (tenant_id = '2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e'::uuid) AND (channel_key = 'temperature'::text) AND (time_bucket('01:00:00'::interval, "time", 'UTC'::text, NULL::timestamp with time zone, NULL::interval) < now()) AND (time_bucket('01:00:00'::interval, "time", 'UTC'::text, NULL::timestamp with time zone, NULL::interval) >= time_bucket('01:00:00'::interval, (now() - '30 days'::interval), 'UTC'::text, NULL::timestamp with time zone, NULL::interval)))
+                                                         Rows Removed by Filter: 2
+                                                         Buffers: shared hit=1062 read=13335
+ Planning:
+   Buffers: shared hit=1886 read=28
+ Planning Time: 18.269 ms
+ Execution Time: 866.717 ms
+(75 rows)
+
+
+## the function itself, 3 calls (psql timing)
+Timing is on.
+ length 
+--------
+  85890
+(1 row)
+
+Time: 567.227 ms
+ length 
+--------
+  85890
+(1 row)
+
+Time: 564.475 ms
+ length 
+--------
+  85890
+(1 row)
+
+Time: 573.976 ms

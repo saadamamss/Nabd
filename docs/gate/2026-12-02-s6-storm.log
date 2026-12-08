@@ -1,0 +1,119 @@
+# G6 raw samples — 2026-12-02 (S6)
+
+## run 1: same-tenant history storm 500x10 (fleet 15:49:48–15:59:48Z)
+door    GET /api/v1/assets/54b8922b-915a-4fa2-a3a8-7df015dddee5/history?channel=temperature
+range   2026-11-02T15:52:35Z → 2026-12-02T15:52:35Z  (30.0 d)
+sample  500 requests · 10 concurrent · 538.79 s · 1 req/s · failures 20
+failed  HTTP codes: [0, 500]
+p50 7766 ms · p95 28841 ms · p99 30032 ms · max 30037 ms · body 82937 B
+window 2026-12-02T15:52:35Z → 2026-12-02T16:01:34Z (538920 ms) · stored in it: 621161 · exit 1
+
+## run 2: driver (+60 history read-tenant, +90 status [ARG BUG: no tenant], +110 flips, +200 same-tenant 50x5)
+fleet up seen at 2026-12-02T16:09:49Z (epoch 1796227789)
+=== +60 s history 500×10 — read tenant cd0bc3a7-7f8a-491d-9614-923470d3655d ===
+door    GET /api/v1/assets/2a081cee-951e-41bf-b457-18b70022ab16/history?channel=temperature
+range   2026-11-02T16:10:50Z → 2026-12-02T16:10:50Z  (30.0 d)
+sample  500 requests · 10 concurrent · 4.90 s · 102 req/s · failures 1
+failed  HTTP codes: [500]
+p50 81 ms · p95 197 ms · p99 437 ms · max 452 ms · body 82883 B
+exit 1
+window 2026-12-02T16:10:49Z → 2026-12-02T16:10:54Z · fleet rows stored in it: 10118
+=== +90 s status 500×10 ===
+NABD_STORM_TENANT must be set (the asset's tenant)
+exit 64
+=== +110 s pill flips ×5 ===
+--- flip 1
+fed        crossing ×2 (the rule fired on a later sample in the duration window)
+alert   00a2e4ab-6378-404f-aee2-73ce7b819454 (asset 83c98c86-5a8f-4455-af03-0a02678ca802, channel temperature)
+open    openedAt 2026-12-02T16:11:41.743Z → seen 2026-12-02T16:11:42.912Z    1169 ms
+resolve resolvedAt 2026-12-02T16:11:43.049Z → seen 2026-12-02T16:11:44.124Z    1075 ms
+exit 0
+--- flip 2
+fed        crossing ×2 (the rule fired on a later sample in the duration window)
+alert   00a2e4ab-6378-404f-aee2-73ce7b819454 (asset 83c98c86-5a8f-4455-af03-0a02678ca802, channel temperature)
+open    openedAt 2026-12-02T16:11:46.584Z → seen 2026-12-02T16:11:47.757Z    1173 ms
+resolve resolvedAt 2026-12-02T16:11:47.924Z → seen 2026-12-02T16:11:48.985Z    1061 ms
+exit 0
+--- flip 3
+fed        crossing ×2 (the rule fired on a later sample in the duration window)
+alert   00a2e4ab-6378-404f-aee2-73ce7b819454 (asset 83c98c86-5a8f-4455-af03-0a02678ca802, channel temperature)
+open    openedAt 2026-12-02T16:11:51.431Z → seen 2026-12-02T16:11:52.586Z    1155 ms
+resolve resolvedAt 2026-12-02T16:11:52.757Z → seen 2026-12-02T16:11:53.891Z    1134 ms
+exit 0
+--- flip 4
+fed        crossing ×2 (the rule fired on a later sample in the duration window)
+alert   00a2e4ab-6378-404f-aee2-73ce7b819454 (asset 83c98c86-5a8f-4455-af03-0a02678ca802, channel temperature)
+open    openedAt 2026-12-02T16:11:56.561Z → seen 2026-12-02T16:11:57.765Z    1204 ms
+resolve resolvedAt 2026-12-02T16:11:57.957Z → seen 2026-12-02T16:11:59.013Z    1056 ms
+exit 0
+--- flip 5
+fed        crossing ×2 (the rule fired on a later sample in the duration window)
+alert   00a2e4ab-6378-404f-aee2-73ce7b819454 (asset 83c98c86-5a8f-4455-af03-0a02678ca802, channel temperature)
+open    openedAt 2026-12-02T16:12:01.638Z → seen 2026-12-02T16:12:02.824Z    1186 ms
+resolve resolvedAt 2026-12-02T16:12:02.977Z → seen 2026-12-02T16:12:04.016Z    1039 ms
+exit 0
+=== +200 s same-tenant history 50×5 — the S6 finding's replicate ===
+door    GET /api/v1/assets/54b8922b-915a-4fa2-a3a8-7df015dddee5/history?channel=temperature
+range   2026-11-02T16:13:09Z → 2026-12-02T16:13:09Z  (30.0 d)
+sample  50 requests · 5 concurrent · 18.66 s · 3 req/s · failures 0
+p50 1380 ms · p95 4317 ms · p99 5004 ms · max 5004 ms · body 82823 B
+exit 0
+window 2026-12-02T16:13:09Z → 2026-12-02T16:13:27Z · fleet rows stored in it: 36379
+samples done at 2026-12-02T16:13:27Z
+
+## run 2: status 500x10 alone, fleet live (16:14:20Z)
+door    GET /api/v1/assets/status
+sample  500 requests · 10 concurrent · 1.05 s · 477 req/s · failures 0
+p50 16 ms · p95 29 ms · p99 182 ms · max 204 ms · body 16285 B
+
+## run 2: status 500x10 + history 100x5 same-tenant concurrently (16:14:30Z)
+door    GET /api/v1/assets/status
+sample  500 requests · 10 concurrent · 6.51 s · 77 req/s · failures 327
+failed  HTTP codes: [500]
+p50 92 ms · p95 281 ms · p99 368 ms · max 401 ms · body 16287 B
+door    GET /api/v1/assets/54b8922b-915a-4fa2-a3a8-7df015dddee5/history?channel=temperature
+range   2026-11-02T16:14:30Z → 2026-12-02T16:14:30Z  (30.0 d)
+sample  100 requests · 5 concurrent · 32.04 s · 3 req/s · failures 53
+failed  HTTP codes: [500]
+p50 362 ms · p95 6753 ms · p99 7718 ms · max 8638 ms · body 82823 B
+
+## quiet controls (fleet stopped)
+door    GET /api/v1/assets/54b8922b-915a-4fa2-a3a8-7df015dddee5/history?channel=temperature
+range   2026-11-02T16:07:44Z → 2026-12-02T16:07:44Z  (30.0 d)
+sample  12 requests · 3 concurrent · 6.19 s · 2 req/s · failures 0
+p50 1392 ms · p95 1887 ms · p99 1887 ms · max 1887 ms · body 82824 B
+
+## run 2 accounting
+
+=== RESULT — Sustained run ===
+window            : 2026-12-02T18:09:48+02:00 → 2026-12-02T18:19:48+02:00 (600 s)
+published copies  : 1212064   (PUBACKed ledger lines; slow group dup included)
+published unique  : 1212064
+stored            : 1204648
+dup rows          : 0   (count(*) - count(DISTINCT id-key) = 0 expected)
+lost unique       : 7416
+rows/s stored     : 2008
+latency p50/p95/p99 (s): 0.008797 / 0.48552859999999776 / 1.76874653
+raw_rejects rows  : 0
+health/ready      : {"status":"degraded","note":"P0 skeleton — readiness checks (db/queue/broker) arrive with the compose services (08 §6)","version":"0.1.0-p0","rejected":{}}
+drain tail         : 1738 rows in [END, END+31) (stragglers, bounded by the aggregate window)
+stored total       : 1206386 (window 1204648 + tail 1738)
+sustained rate     : 2010.6 rows/s ((window+tail)/flight, flight = 600 s)
+sustained bar      : MET (2010.6 ≥ 2,000 rows/s) — pending the deny-ledger check below
+PH rss end          : 110100 kB (start 60084 kB)
+EMQX consumer       : delivered_msgs=301425 dropped_msgs=1609 delivered_msgs=301691 dropped_msgs=1347 delivered_msgs=301629 dropped_msgs=1408 delivered_msgs=301656 dropped_msgs=1370 
+EMQX deny ledger    : publish.auth_error=0 authorization.deny=0
+OFFICIAL RUN DONE   : window 2026-12-02T18:09:48+02:00 → 2026-12-02T18:19:48+02:00
+
+## the 53300 wall (spikes/load/api-official.log, run 2)
+count of SQLSTATE 53300 lines: 762
+postgres: max_connections=25 superuser_reserved=3
+fail: Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddleware[1]
+      An unhandled exception has occurred while executing the request.
+      Npgsql.PostgresException (0x80004005): 53300: remaining connection slots are reserved for roles with the SUPERUSER attribute
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.Internal.NpgsqlConnector.<Open>g__OpenCore|209_0(NpgsqlConnector conn, String username, SslMode sslMode, GssEncryptionMode gssEncMode, NpgsqlTimeout timeout, Boolean async, CancellationToken cancellationToken)
+         at Npgsql.Internal.NpgsqlConnector.Open(NpgsqlTimeout timeout, Boolean async, CancellationToken cancellationToken)
+         at Npgsql.PoolingDataSource.OpenNewConnector(NpgsqlConnection conn, NpgsqlTimeout timeout, Boolean async, CancellationToken cancellationToken)
+         at Npgsql.PoolingDataSource.<Get>g__RentAsync|33_0(NpgsqlConnection conn, NpgsqlTimeout timeout, Boolean async, CancellationToken cancellationToken)

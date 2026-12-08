@@ -1,0 +1,364 @@
+# G3 web — lint + unit (376 / 35) + production build
+# branch: gate-p5-spec10  HEAD: e093311
+# started: 2026-12-02T05:15:55+02:00
+
+=== lint — npm run lint ===
+
+> nabd-web@0.0.0 lint
+> stylelint "src/**/*.scss"
+
+exit: 0  wall: 0s
+
+=== test — npx ng test --watch=false ===
+❯ Building...
+✔ Building...
+Application bundle generation complete. [6.552 seconds] - 2026-12-02T03:16:03.377Z
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.1 [39m[90m/home/saad/Documents/telemetry/src/Web/Nabd.Web[39m
+
+[90mstderr[2m | src/app/pages/rules/rules.spec.ts[2m > [22m[2mRulesPage[2m > [22m[2mopens the create form on the plan/06 §8 defaults and sends no quiet windows
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+[90mstderr[2m | src/app/pages/rules/rules.spec.ts[2m > [22m[2mRulesPage[2m > [22m[2moffers only numeric channels that carry no range rule — a bool channel can never fire
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/assets/assets.spec.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 825[2mms[22m[39m
+   [32m✓[39m AssetsPage [2m(10)[22m
+     [33m[2m✓[22m[39m creates with the picked template and shows its channels[33m 384[2mms[22m[39m
+[90mstderr[2m | src/app/pages/rules/rules.spec.ts[2m > [22m[2mRulesPage[2m > [22m[2msays why nothing can be created when every numeric channel already has a range rule
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+[90mstderr[2m | src/app/pages/rules/rules.spec.ts[2m > [22m[2mRulesPage[2m > [22m[2msays why create is unavailable, and does not offer a button that opens a dead picker
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/core/ui/select.spec.ts [2m([22m[2m13 tests[22m[2m)[22m[33m 1139[2mms[22m[39m
+   [32m✓[39m SelectComponent [2m(13)[22m
+     [33m[2m✓[22m[39m shows the form control’s real value (not the first option) and writes a pick back[33m 406[2mms[22m[39m
+[90mstderr[2m | src/app/pages/rules/rules.spec.ts[2m > [22m[2mRulesPage[2m > [22m[2mrefreshes quietly after a write — the table never swaps for the loading line
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+[90mstderr[2m | src/app/pages/rules/rules.spec.ts[2m > [22m[2mRulesPage[2m > [22m[2mnames the rule by its channel’s template name and unit, never the raw key
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+[90mstderr[2m | src/app/pages/rules/rules.spec.ts[2m > [22m[2mRulesPage[2m > [22m[2mnever guesses a template: a direct link without one says so and offers no create
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/users/users.spec.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 1393[2mms[22m[39m
+[90mstderr[2m | src/app/pages/rules/rules.spec.ts[2m > [22m[2mRulesPage[2m > [22m[2mround-trips quiet hours in UTC from the edit view only
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+[90mstderr[2m | src/app/pages/rules/rules.spec.ts[2m > [22m[2mRulesPage[2m > [22m[2mshows each quiet window on its OWN day in the drawn select
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/settings/notifications/notifications.spec.ts [2m([22m[2m20 tests[22m[2m)[22m[33m 1504[2mms[22m[39m
+[90mstderr[2m | src/app/pages/rules/rules.spec.ts[2m > [22m[2mRulesPage[2m > [22m[2mchanges a quiet window’s day from the drawn list
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/alerts/alert-detail.spec.ts [2m([22m[2m74 tests[22m[2m)[22m[33m 1596[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/alerts/alerts.spec.ts [2m([22m[2m52 tests[22m[2m)[22m[33m 1699[2mms[22m[39m
+   [32m✓[39m AlertsPage [2m(13)[22m
+     [33m[2m✓[22m[39m asks the door for the latest 100 and renders the row with its asset name[33m 369[2mms[22m[39m
+[90mstderr[2m | src/app/pages/rules/rules.spec.ts[2m > [22m[2mRulesPage[2m > [22m[2mtunes the seeded offline guard without sending thresholds or windows
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+[90mstderr[2m | src/app/pages/rules/rules.spec.ts[2m > [22m[2mRulesPage[2m > [22m[2mshows the seeded offline guard once, with the §8 default, and no delete affordance
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+[90mstderr[2m | src/app/pages/rules/rules.spec.ts[2m > [22m[2mRulesPage[2m > [22m[2mkeeps a viewer read-only: no add, no edit/delete, and the guard is disabled
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/rules/rules.spec.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 2110[2mms[22m[39m
+   [32m✓[39m RulesPage [2m(14)[22m
+     [33m[2m✓[22m[39m opens the create form on the plan/06 §8 defaults and sends no quiet windows[33m 357[2mms[22m[39m
+     [33m[2m✓[22m[39m offers only numeric channels that carry no range rule — a bool channel can never fire[33m 314[2mms[22m[39m
+     [33m[2m✓[22m[39m round-trips quiet hours in UTC from the edit view only[33m 308[2mms[22m[39m
+[90mstderr[2m | src/app/pages/platform/platform.spec.ts[2m > [22m[2mPlatformPage[2m > [22m[2mrenders the empty state and a retryable error surface
+[22m[39mNabd UI: unmapped API code "x"
+
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/platform/platform.spec.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 1223[2mms[22m[39m
+   [32m✓[39m PlatformPage [2m(12)[22m
+     [33m[2m✓[22m[39m renders every row from the server, including a disabled one, and totals equal the row sum[33m 539[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/styles/logical-properties.spec.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 1229[2mms[22m[39m
+   [32m✓[39m logical-properties lint law [2m(3)[22m
+     [33m[2m✓[22m[39m a seeded margin-left is rejected[33m 1183[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/dashboard/dashboard.spec.ts [2m([22m[2m13 tests[22m[2m)[22m[33m 924[2mms[22m[39m
+   [32m✓[39m DashboardPage [2m(13)[22m
+     [33m[2m✓[22m[39m shows the server’s four states as label + icon, never colour alone[33m 368[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/layout/shell/shell.spec.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 783[2mms[22m[39m
+   [32m✓[39m Shell [2m(7)[22m
+     [33m[2m✓[22m[39m renders the tenant name fetched with the token tenant id[33m 374[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/login/login.spec.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 681[2mms[22m[39m
+   [32m✓[39m LoginPage [2m(6)[22m
+     [33m[2m✓[22m[39m renders both fields from the dictionary[33m 330[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/layout/feedback/feedback.spec.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 752[2mms[22m[39m
+   [32m✓[39m FeedbackButton [2m(7)[22m
+     [33m[2m✓[22m[39m sends the trimmed message with the pathname, the locale and the reply address[33m 328[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/platform-users/platform-users.spec.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 851[2mms[22m[39m
+   [32m✓[39m PlatformUsersPage [2m(6)[22m
+     [33m[2m✓[22m[39m T7.7 renders rows from two workspaces and says how much of the fleet is shown[33m 382[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/platform-admins/platform-admins.spec.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 645[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/forgot-password/forgot-password.spec.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 546[2mms[22m[39m
+   [32m✓[39m ForgotPasswordPage [2m(7)[22m
+     [33m[2m✓[22m[39m sends exactly one POST with the typed address, and the submit never reloads[33m 304[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/platform-settings/platform-settings.spec.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 554[2mms[22m[39m
+   [32m✓[39m PlatformSettingsPage [2m(4)[22m
+     [33m[2m✓[22m[39m changes the password through the realm-blind door, then signs out honestly[33m 372[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/devices/devices.spec.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 593[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/platform/platform-feedback.spec.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 494[2mms[22m[39m
+   [32m✓[39m PlatformFeedbackPage [2m(5)[22m
+     [33m[2m✓[22m[39m reads the existing door and prints shown-of-total, never the page as the count[33m 331[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/reset-password/reset-password.spec.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 603[2mms[22m[39m
+   [32m✓[39m ResetPasswordPage [2m(7)[22m
+     [33m[2m✓[22m[39m sets the password, scrubs the token from the URL, and never calls /logout[33m 321[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/settings/account.spec.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 569[2mms[22m[39m
+   [32m✓[39m AccountPage [2m(6)[22m
+     [33m[2m✓[22m[39m changes the password, signs out honestly, and never calls /logout[33m 330[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/layout/notices/notices.spec.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 332[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/core/auth/auth.service.spec.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 212[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/core/realtime/dashboard.socket.spec.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 185[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/app.spec.ts [2m([22m[2m1 test[22m[2m)[22m[32m 231[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/core/i18n/locale.service.spec.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 153[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/core/auth/auth.interceptor.spec.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 222[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/core/i18n/missing-key.spec.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 142[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/core/ui/notice.service.spec.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 106[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/core/auth/auth.guard.spec.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 147[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/core/i18n/dictionaries.spec.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 69[2mms[22m[39m
+[90mstderr[2m | src/app/core/api/api-error.spec.ts[2m > [22m[2mdescribeApiError[2m > [22m[2man unmapped code keeps the raw code and falls back to the generic line
+[22m[39mNabd UI: unmapped API code "identity:brand_new_refusal"
+
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/core/api/api-error.spec.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 28[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/core/auth/platform.guard.spec.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 66[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/core/realtime/realtime.channels.spec.ts [2m([22m[2m1 test[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/pages/asset-history/asset-history.spec.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m35 passed[39m[22m[90m (35)[39m
+[2m      Tests [22m [1m[32m376 passed[39m[22m[90m (376)[39m
+[2m   Start at [22m 05:16:03
+[2m   Duration [22m 18.58s[2m (environment 46%, setup 22%, tests 20%, import 11%, transform 1%, worker 1%)[22m
+
+[2mEnvironment [22m [30m[43m nabd-web [49m[39m [33mjsdom was created 35 times[39m[2m · 52.75s total, 46% of tracked time[22m
+[2m            [22m [2mcreate it once per worker with [22m[33mpool: 'vmThreads'[39m[2m (keeps per-file isolation)[22m
+[2m            [22m [2mlearn more: https://vitest.dev/guide/improving-performance#test-environments[22m
+
+exit: 0  wall: 27s
+
+=== build — npx ng build --configuration production ===
+❯ Building...
+✔ Building...
+Initial chunk files | Names         |  Raw size | Estimated transfer size
+chunk-AM34ALR5.js   | -             | 395.43 kB |               101.75 kB
+main-HPXZMEGN.js    | main          | 285.31 kB |                51.58 kB
+styles-7RM62RF4.css | styles        |  16.65 kB |                 3.52 kB
+
+                    | Initial total | 697.39 kB |               156.86 kB
+
+Lazy chunk files    | Names         |  Raw size | Estimated transfer size
+chunk-C2IP6EI7.js   | asset-history | 571.35 kB |               164.35 kB
+
+Application bundle generation complete. [6.927 seconds] - 2026-12-02T03:16:30.112Z
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mbundle initial exceeded maximum budget. Budget 500.00 kB was not met by 197.39 kB with a total of 697.39 kB.[0m
+
+
+Output location: /home/saad/Documents/telemetry/src/Web/Nabd.Web/dist/nabd-web
+
+exit: 0  wall: 8s
+
+# finished: 2026-12-02T05:16:30+02:00
+# tracked tree: 0 entries

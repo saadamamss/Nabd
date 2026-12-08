@@ -1,0 +1,23 @@
+# S5 dry run — the two harnesses against the current DB (read-only; NOT the DoD number)
+# branch: gate-p5-spec10  HEAD: e093311
+# DB: nabd-postgres up; identity.tenants=1 (Gate b), assets=0, readings=0 (post-G1 rebuild)
+# started: 2026-12-02T15:44:47+02:00
+
+=== scripts/read-storm.sh --door=status (token mint + concurrency + percentiles)
+# 500 requests · 10 concurrent · tenant Gate b · empty fleet (returns []; timing only)
+door    GET /api/v1/assets/status
+sample  500 requests · 10 concurrent · 0.66 s · 763 req/s · failures 0
+p50 9 ms · p95 16 ms · p99 157 ms · max 188 ms · body 2 B
+exit: 0
+
+=== scripts/pill-flip.sh — argument wall (no live device/rule exists to flip)
+missing --asset
+exit: 64
+
+=== hosts
+ApiHost: 68018 (started for this smoke, no data touched)
+# finished: 2026-12-02T15:44:48+02:00
+
+=== history door probe (one request, random asset — proves URL/range/token, expects 404)
+GET /api/v1/assets/<random>/history → HTTP 404, body {"code":"assets:asset_not_found"}
+401 = token wall broken · 422 = range format broken · 404 = the door and the wall both work

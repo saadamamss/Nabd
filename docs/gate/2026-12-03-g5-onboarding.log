@@ -1,0 +1,17 @@
+# S7 — G5 acceptance #7, timed onboarding walk
+# 2026-12-03T03:36:28Z  api=http://localhost:5109  template=fridge  tenant_slug=gate-onboard-20261203033628
+# environment: dev rig (never staging) — same host as the G1 rebuild and S6
+
+stage=1.register_tenant      total=    406ms step=   406ms http=200 tenant=ac49da76-022c-4c77-a2f4-07d120cfae90 slug=gate-onboard-20261203033628
+stage=2.login                total=    815ms step=   409ms http=200 role=tenant_admin locale=en
+stage=3.template_catalog     total=    830ms step=    14ms http=200 template=48fd63a1-813e-43a0-9373-4926791aa3bf key=fridge
+stage=4.create_asset         total=    848ms step=    18ms http=200 asset=ed3e572d-5fdd-4771-846d-b1df01c00d13
+stage=5.device_token         total=    872ms step=    23ms http=200 device=4f3c1e53-19b1-4559-8332-844a6b5ce421 token_len=43 (shown once, not logged)
+stage=6.create_rule          total=    892ms step=    20ms http=200 rule=661c95d7-51cc-4988-b764-d0ec5cd57246 above 8.5 duration=1s cooldown=0
+stage=7.first_reading        total=    911ms step=    18ms http=200 value=10.0C channel=temperature (the pill's trigger)
+stage=8.alert_visible        total=   3049ms step=  2137ms http=200 alert=cf9260e0-862c-4d32-aedc-772db5b93bcb status=open after 3 reading(s)
+stage=9.dashboard_pill       total=   3087ms step=    38ms http=200 status=alert alertId=cf9260e0-862c-4d32-aedc-772db5b93bcb severity=critical
+
+RESULT: S7 GREEN — first alert visible through /api/v1/alerts (3 readings) and on the
+dashboard's status snapshot (alertId=cf9260e0-862c-4d32-aedc-772db5b93bcb, status=alert).
+elapsed_register_to_alert=3096ms

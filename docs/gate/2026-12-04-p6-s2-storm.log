@@ -1,0 +1,10 @@
+fleet up seen at 2026-12-03T23:50:56Z (epoch 1796341856)
+=== storm 500×15 history on the writing tenant — start 2026-12-03T23:51:56Z (fleet up +60 s) ===
+tenant 2c42490f-7ce6-4c8d-8850-4ce6d7a62b5e · asset 54b8922b-915a-4fa2-a3a8-7df015dddee5 · channel temperature
+door    GET /api/v1/assets/54b8922b-915a-4fa2-a3a8-7df015dddee5/history?channel=temperature
+range   2026-11-03T23:51:57Z → 2026-12-03T23:51:57Z  (30.0 d)
+sample  500 requests · 15 concurrent · 26.87 s · 19 req/s · failures 363
+failed  HTTP codes: [500]
+p50 115 ms · p95 3179 ms · p99 4341 ms · max 6177 ms · body 79267 B
+storm exit 1 after 27 s — end 2026-12-03T23:52:24Z
+sampler rows: 25

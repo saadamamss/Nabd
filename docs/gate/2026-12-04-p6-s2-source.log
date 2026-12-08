@@ -1,0 +1,19 @@
+P6 spec 02 S1 — where the connection ceiling comes from (read-only)
+captured 2026-12-03T23:48:55Z on saad
+
+$ docker exec nabd-postgres psql -U nabd -d nabd -tAc "select name, setting, source from pg_settings where name in ('max_connections','superuser_reserved_connections','shared_buffers');"
+max_connections|25|configuration file
+shared_buffers|32768|configuration file
+superuser_reserved_connections|3|default
+
+$ docker inspect nabd-postgres --format "{{json .Config.Cmd}}"
+["postgres"]
+
+$ grep -n "command:" docker-compose.dev.yml || echo "(no command: anywhere in the compose file)"
+(no command: anywhere in the compose file)
+
+$ docker exec nabd-postgres psql -U nabd -d nabd -tAc "show config_file;"
+/var/lib/postgresql/data/postgresql.conf
+
+$ docker exec nabd-postgres psql -U nabd -d nabd -tAc "select name, setting, sourcefile from pg_settings where name = 'max_connections';"
+max_connections|25|/var/lib/postgresql/data/postgresql.conf

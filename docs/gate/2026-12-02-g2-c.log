@@ -1,0 +1,85 @@
+# G2 drill (c) — RTL binding (ar must set <html dir="rtl">)
+# branch: gate-p5-spec10  HEAD: e093311
+# strip: src/Web/Nabd.Web/src/app/core/i18n/locale.service.ts:53 — force dir="ltr"
+# test: locale.service.spec.ts — 'ar sets <html lang="ar" dir="rtl">, en flips both back — no reload'
+# started: 2026-12-02T04:52:23+02:00
+
+=== STRIP DIFF ===
+diff --git a/src/Web/Nabd.Web/src/app/core/i18n/locale.service.ts b/src/Web/Nabd.Web/src/app/core/i18n/locale.service.ts
+index 4cedd95..7dcb158 100644
+--- a/src/Web/Nabd.Web/src/app/core/i18n/locale.service.ts
++++ b/src/Web/Nabd.Web/src/app/core/i18n/locale.service.ts
+@@ -50,7 +50,7 @@ export class LocaleService {
+ 
+     const html = document.documentElement;
+     html.setAttribute('lang', locale);
+-    html.setAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
++    html.setAttribute('dir', 'ltr');
+ 
+     try {
+       localStorage.setItem(LOCALE_KEY, locale);
+
+=== RED RUN ===
+❯ Building...
+✔ Building...
+Application bundle generation complete. [1.944 seconds] - 2026-12-02T02:52:26.865Z
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.1 [39m[90m/home/saad/Documents/telemetry/src/Web/Nabd.Web[39m
+
+ [31m❯[39m [30m[43m nabd-web [49m[39m src/app/core/i18n/locale.service.spec.ts [2m([22m[2m5 tests[22m[2m | [22m[31m1 failed[39m[2m | [22m[33m4 skipped[39m[2m)[22m[32m 36[2mms[22m[39m
+   [31m❯[39m LocaleService [2m(5)[22m
+[31m     [31m×[31m ar sets <html lang="ar" dir="rtl">, en flips both back — no reload[39m[32m 34[2mms[22m[39m
+     [2m[90m↓[39m[22m an anonymous reload keeps the last chosen language; the session snapshot still wins
+     [2m[90m↓[39m[22m a language picked on the login page follows the user in and is saved to the account
+     [2m[90m↓[39m[22m toggles and PATCHes the exact locale door with {locale}
+     [2m[90m↓[39m[22m a failing PATCH keeps the chosen language and surfaces a localized error
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m [30m[43m nabd-web [49m[39m src/app/core/i18n/locale.service.spec.ts[2m > [22mLocaleService[2m > [22mar sets <html lang="ar" dir="rtl">, en flips both back — no reload
+[31m[1mAssertionError[22m: expected 'ltr' to be 'rtl' // Object.is equality[39m
+
+Expected: [32m"rtl"[39m
+Received: [31m"ltr"[39m
+
+[36m [2m❯[22m src/app/core/i18n/locale.service.spec.ts:[2m47:58[22m[39m
+    [90m 45|[39m     locale[33m.[39m[34muse[39m([32m'ar'[39m)[33m;[39m
+    [90m 46|[39m     [34mexpect[39m(document[33m.[39mdocumentElement[33m.[39m[34mgetAttribute[39m([32m'lang'[39m))[33m.[39m[34mtoBe[39m([32m'ar'[39m)[33m;[39m
+    [90m 47|[39m     [34mexpect[39m(document[33m.[39mdocumentElement[33m.[39m[34mgetAttribute[39m([32m'dir'[39m))[33m.[39m[34mtoBe[39m([32m'rtl'[39m)[33m;[39m
+    [90m   |[39m                                                          [31m^[39m
+    [90m 48|[39m
+    [90m 49|[39m     locale[33m.[39m[34muse[39m([32m'en'[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[33m4 skipped[39m[90m (5)[39m
+[2m   Start at [22m 04:52:27
+[2m   Duration [22m 1.12s[2m (environment 55%, setup 27%, transform 8%, import 5%, tests 4%, worker 1%)[22m
+
+
+regression exit code: 1
+=== RESTORE (git checkout -- locale.service.ts) ===
+diff after restore (must be empty):
+
+=== GREEN RUN ===
+❯ Building...
+✔ Building...
+Application bundle generation complete. [1.978 seconds] - 2026-12-02T02:52:31.242Z
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.1 [39m[90m/home/saad/Documents/telemetry/src/Web/Nabd.Web[39m
+
+ [32m✓[39m [30m[43m nabd-web [49m[39m src/app/core/i18n/locale.service.spec.ts [2m([22m[2m5 tests[22m[2m | [22m[33m4 skipped[39m[2m)[22m[32m 27[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m1 passed[39m[22m[2m | [22m[33m4 skipped[39m[90m (5)[39m
+[2m   Start at [22m 04:52:31
+[2m   Duration [22m 1.08s[2m (environment 57%, setup 27%, transform 6%, import 5%, tests 3%, worker 1%)[22m
+
+
+restored exit code: 0
+tracked tree after drill (must be empty):
+# finished: 2026-12-02T04:52:32+02:00

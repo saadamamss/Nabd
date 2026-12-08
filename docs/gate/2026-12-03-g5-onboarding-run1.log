@@ -1,0 +1,15 @@
+# S7 — G5 acceptance #7, timed onboarding walk
+# 2026-12-03T03:36:00Z  api=http://localhost:5109  template=fridge  tenant_slug=gate-onboard-20261203033600
+# environment: dev rig (never staging) — same host as the G1 rebuild and S6
+
+stage=1.register_tenant      total=    555ms step=   555ms http=200 tenant=fcedd788-9174-4b68-a4df-5e3c417a056d slug=gate-onboard-20261203033600
+stage=2.login                total=   1060ms step=   505ms http=200 role=?
+stage=3.template_catalog     total=   1114ms step=    53ms http=200 template=48fd63a1-813e-43a0-9373-4926791aa3bf key=fridge
+stage=4.create_asset         total=   1163ms step=    48ms http=200 asset=f33e5d09-9f18-4b01-bba7-7c923fca61bd
+stage=5.device_token         total=   1218ms step=    55ms http=200 device=ecfac3cc-39ae-45a2-af85-6665a1677dad token_len=43 (shown once, not logged)
+stage=6.create_rule          total=   1325ms step=   106ms http=200 rule=32132ca8-4d25-4ed9-af26-18f97c6304ef above 8.5 duration=1s cooldown=0
+stage=7.first_reading        total=   1600ms step=   274ms http=200 value=10.0C channel=temperature (the pill's trigger)
+stage=8.alert_visible        total=   3771ms step=  2171ms http=200 alert=b8a2d0ff-e552-48f5-bf6e-eb890a3e57d3 status=open after 3 reading(s)
+
+RESULT: S7 GREEN — first alert visible through /api/v1/alerts after 3 reading(s).
+elapsed_register_to_alert=3777ms
