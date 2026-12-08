@@ -23,8 +23,6 @@ const files = Object.fromEntries(
 
 /** Spec 04 D3: the four entity values are the owner's, and the banner tracks them. */
 const PLACEHOLDER = /\[(?:ENTITY NAME|ADDRESS|EMAIL|JURISDICTION)\]/;
-/** Spec 04 D4: the one remaining sentence waits for S4, where its process is built. */
-const RESERVED_CLAIMS = ['l-export'];
 
 function normalize(value: string): string {
   return value
@@ -207,29 +205,26 @@ describe('legal pages copy', () => {
     expect([...written].filter((id) => id.startsWith('l-')).sort()).toEqual(publishable);
   });
 
-  it('S1.9 states what is live — retention and erasure — and leaves export unwritten', () => {
+  it('S1.9 states what is live — retention, export and erasure — on the privacy page only', () => {
     for (const page of PAGES) {
       const source = files[page];
       const text = textOf(source);
+      const onPrivacy = page === 'privacy';
 
-      for (const id of RESERVED_CLAIMS) {
-        expect(source, `${page} must not claim ${id} yet`).not.toContain(`data-claim="${id}"`);
+      // the three sentences whose processes now exist
+      for (const id of ['l-retention', 'l-erasure', 'l-export']) {
+        expect(source.includes(`data-claim="${id}"`), `${page} carries ${id}`).toBe(onPrivacy);
       }
 
-      // The retention sentence and the erasure sentence are live; both live on privacy only.
-      const onPrivacy = page === 'privacy';
-      expect(source.includes('data-claim="l-retention"'), `${page} carries the retention claim`).toBe(
-        onPrivacy,
-      );
-      expect(/\b180\b/.test(text), `${page} states the policy's period`).toBe(onPrivacy);
-      expect(source.includes('data-claim="l-erasure"'), `${page} carries the erasure claim`).toBe(
-        onPrivacy,
-      );
-      expect(text, `${page} states no export turnaround yet`).not.toMatch(/\b30 days\b/);
+      expect(/\b180\b/.test(text), `${page} states the retention period`).toBe(onPrivacy);
+      expect(/\b30 days\b/.test(text), `${page} states the export turnaround`).toBe(onPrivacy);
       expect(text, `${page} reuses no marketing claim`).not.toMatch(/data-claim="c-/);
 
-      const dataSentence = 'Your data is yours: export and delete on request.';
-      expect(text, `${page} does not promise export or deletion yet`).not.toContain(dataSentence);
+      // the marketing sentence is still not pasted into the legal pages: they state the promise in
+      // their own words, and the ledger row that owns those words lives elsewhere
+      expect(text, `${page} does not paste the marketing sentence`).not.toContain(
+        'Your data is yours: export and delete on request.',
+      );
     }
   });
 });

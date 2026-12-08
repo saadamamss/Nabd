@@ -321,10 +321,10 @@ BEGIN
 
         RAISE NOTICE '  05-readings: 0 row(s) (headers only)';
 
-        mods   := mods   || '05-readings';
+        mods   := mods   || '05-readings'::text;
         files  := files  || (prefix || '05-readings.csv');
         counts := counts || 0::bigint;
-        notes  := notes  || 'no readings for this tenant';
+        notes  := notes  || 'no readings for this tenant'::text;
         written := written + 1;
     END IF;
 

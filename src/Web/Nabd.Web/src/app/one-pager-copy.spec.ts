@@ -194,7 +194,6 @@ describe('one-pager copy', () => {
       const ids = [...source.matchAll(/<!--\s*data-claim:\s*(c-[a-z-]+)\s*-->/g)].map(
         (match) => match[1],
       );
-      expect(ids, 'c-data is pending until spec 04 builds the process').not.toContain('c-data');
       expect(ids, 'c-simulator was retired 2026-12-06').not.toContain('c-simulator');
     }
 

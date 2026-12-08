@@ -195,10 +195,83 @@ public sealed class TenantExportTests(PostgresFixture pg) : IClassFixture<Postgr
         // no secret leaves the building: the hashes are ours, not the tenant's
         foreach (var row in modules)
         {
-            var text = await FileAsync(row.File);
+            var text = await FileAsync($"{Dir}/{row.File}");
             Assert.DoesNotContain("password_hash", text);
             Assert.DoesNotContain("token_hash", text);
             Assert.DoesNotContain("link_code_hash", text);
         }
+    }
+
+    [Fact]
+    public async Task another_tenants_rows_appear_in_no_file()
+    {
+        var mine = await TenantSeed.RunAsync(pg);
+        var other = await TenantSeed.RunAsync(pg);
+
+        await RunAsync(mine.Tenant);
+
+        var manifest = await ManifestAsync(mine.Tenant);
+        var modules = manifest.Where(m => m.Module != "tenant-found" && !m.Module.StartsWith("excluded:"))
+            .ToArray();
+
+        foreach (var row in modules)
+        {
+            var text = await FileAsync($"{Dir}/{row.File}");
+            Assert.DoesNotContain(other.Uid, text);
+            Assert.DoesNotContain(other.Tenant.ToString(), text);
+        }
+
+        // and the tenant's own rows really are there, module by module — an absence proves nothing alone
+        foreach (var module in new[] { "01-tenant-users", "02-assets", "03-devices", "07-feedback" })
+        {
+            var row = Assert.Single(manifest, m => m.Module == module);
+            Assert.Contains(mine.Uid, await FileAsync($"{Dir}/{row.File}"));
+        }
+    }
+
+    [Fact]
+    public async Task an_unknown_tenant_writes_headers_and_says_so()
+    {
+        var ghost = Guid.NewGuid();
+
+        var run = await RunAsync(ghost);
+
+        // unlike erasure, this is not a refusal — but it must never be silent
+        Assert.Contains(run.Notices, n => n.Contains("no tenant") && n.Contains(ghost.ToString()));
+
+        var manifest = await ManifestAsync(ghost);
+        Assert.Equal("0", Assert.Single(manifest, m => m.Module == "tenant-found").Rows);
+
+        var modules = manifest.Where(m => m.Module != "tenant-found" && !m.Module.StartsWith("excluded:"))
+            .ToArray();
+        Assert.Equal(8, modules.Length); // the readings file has no month to name: headers only
+        Assert.All(modules, m => Assert.Equal("0", m.Rows));
+
+        foreach (var module in modules)
+        {
+            var text = await FileAsync($"{Dir}/{module.File}");
+            Assert.False(text is null, $"{module.Module} was not written at all");
+            Assert.Single(text!.Split('\n', StringSplitOptions.RemoveEmptyEntries)); // the header, nothing else
+        }
+    }
+
+    [Fact]
+    public async Task readings_are_written_one_file_per_month()
+    {
+        var lastMonth = DateTimeOffset.UtcNow.AddMonths(-1);
+        var seeded = await TenantSeed.RunAsync(pg, secondReadingAt: lastMonth);
+
+        await RunAsync(seeded.Tenant);
+
+        var manifest = await ManifestAsync(seeded.Tenant);
+        var readings = manifest.Where(m => m.Module.StartsWith("05-readings-")).ToArray();
+
+        Assert.Equal(2, readings.Length);
+        Assert.Equal(2, readings.Select(r => r.Module).Distinct().Count());
+        Assert.All(readings, r => Assert.Equal("1", r.Rows));
+
+        var total = 0L;
+        foreach (var reading in readings) total += await RowsAsync(reading.File);
+        Assert.Equal(2L, total); // both readings are in the export, split across the two months
     }
 }
