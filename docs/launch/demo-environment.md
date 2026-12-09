@@ -50,8 +50,10 @@ the caller's token. So "a stranger opens the URL" means one of exactly two thing
 (a real admin login, shared), or a **new anonymous read-only path** (product code, not this spec).
 
 A published admin credential is not a viewer credential. Whoever holds it can rename or archive the asset,
-mint and revoke devices, change the demo password and change the admin email — the last two are the expensive
-ones, because the first breaks the published login and the second starts mailing a stranger.
+mint and revoke devices, change the demo password, and **add a user** to the workspace. The last two are the
+expensive ones: the password change breaks the published login, and every user in the tenant receives the
+alert mail, so an added user starts mailing whatever address the visitor typed. (There is no email-edit door —
+the admin row's own address cannot be changed from inside the product.)
 
 **Question 3 — publish the demo admin's login, or build a read-only anonymous view?** If the first, what is
 published with it, and who watches for a changed password between resets?
@@ -62,7 +64,7 @@ Fact: one reset costs **348 s** (5:48) end to end and produces a **new tenant uu
 `docs/launch/demo.md` change every time, and any bookmark to a deep link dies with them. The seeded rule also
 carries a **60-minute cooldown**: once a visitor resolves the alert, the next crossing inside the hour is
 suppressed, so the fresh story is genuinely fresh only until the first visitor resolves it. The signup door is
-limited to **10 workspaces an hour per IP**; a reset is one attempt, but the limiter is in memory and a
+limited to **10 attempts an hour per IP**; a reset is one attempt, but the limiter is in memory and a
 restart clears it.
 
 **Question 4 — nightly reset, reset-on-demand before a manned demo, or no reset at all?** And during the
@@ -71,14 +73,15 @@ erase: is a login that lands in the two-second window simply refused?
 ## 5. What guards the email channel?
 
 Fact: `notifications.channel_config` holds **one global email row** (`enabled = true`), sealed with
-`Nabd.Secrets`; there is no per-tenant switch, and the app has no write grant on the table. The only thing
-separating "the demo mails its owner" from "the demo mails anyone" is the address on the demo admin's row.
-A visitor holding the published credential can change that address, and every subsequent alert crossing mails
-the new one.
+`Nabd.Secrets`; there is no per-tenant switch, and the app has no write grant on the table. The recipients are
+**every user in the tenant** (`UserDirectory.RecipientsAsync` reads `identity.users` by tenant), so the thing
+separating "the demo mails its owner" from "the demo mails anyone" is the set of users. A visitor holding the
+published credential cannot edit the admin row's address, but can add a user with any address, and every
+subsequent alert crossing mails it too.
 
-**Question 5 — accept that the demo can send real mail to whatever address the admin row holds, or disable
-the email channel on the rig (which also disables it for every other tenant)?** A per-tenant email switch
-would be product code and is not proposed here.
+**Question 5 — accept that the demo mails every user a visitor can add, or disable the email channel on the
+rig (which also disables it for every other tenant)?** A per-tenant email switch would be product code and is
+not proposed here.
 
 ## 6. Does the page say it is a demo?
 
@@ -91,9 +94,9 @@ disclosure?**
 
 ## 7. Is the published login throttled enough?
 
-Fact: login failures are throttled by `LoginThrottle`, keyed `ip|account`: the fifth failure starts a doubling
-band (1 s, 2 s, 4 s … capped at 4096 s), the record slides away after 15 minutes without a failure, and success
-clears it. It is in memory, so a restart clears every band. Because the key includes the IP, one hostile
+Fact: login failures are throttled by `LoginThrottle`, keyed `ip:<address>|account:<email>`: the fifth
+failure starts a doubling band (1 s, 2 s, 4 s … capped at 4096 s), the record slides away after 15
+minutes without a failure, and success clears it. It is in memory, so a restart clears every band. Because the key includes the IP, one hostile
 address **cannot lock the shared account** — it delays only itself.
 
 **Question 7 — is the default (5 failures, doubling, 15-minute slide, no lockout) the right posture for a
@@ -131,9 +134,9 @@ there is no host.
   erasing whatever the last visitor did — including a visitor who was mid-story.
 - **The story decays.** One run arms one hour of cooldown; after a resolution the demo is quiet until the next
   crossing or the next reset.
-- **Mail goes where the admin row points.** A visitor who changes the address redirects every alert email,
-  and an anonymous `reset-request` for that address mails it too (its fifth attempt starts the same
-  doubling band as login).
+- **Mail goes to every user in the tenant.** A visitor can add one with any address and every alert then
+  mails it too; an anonymous `reset-request` for the admin address mails that row as well (its fifth attempt
+  starts the same doubling band as login).
 - **Abuse writes.** A minted device token can publish readings; HTTP ingestion is capped at 30 readings a
   minute per device, the MQTT path has no such cap.
 - **It looks like a customer.** Without a badge, the only signal is the URL.
