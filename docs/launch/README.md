@@ -12,6 +12,7 @@
 | `demo-environment.md` | **blocked**: the public demo's eight open decisions, nothing built |
 | `channels.md` | the four channel types, their cadence and posting rules; the groups and URLs are his to fill |
 | `acquisition-plan.md` | the eight-week calendar from Day 1, the gate, and the pre-week-1 self-check |
+| `outreach-log.md` | the local contact log's template; real rows live in gitignored `*.local.md` |
 
 **PDF:** open the Markdown in a browser or Markdown viewer and print to PDF — A4, 18 mm margins, 11 pt (or
 90% scale), no headers or footers, background graphics off. The repository has no PDF tooling, and a designed
