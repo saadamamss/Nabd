@@ -5,6 +5,7 @@
 | `claims.md` | the approved claims ledger; every public sentence needs a publishable row |
 | `one-pager-en.md` | the English sales sheet; the source of truth |
 | `one-pager-ar.md` | the Arabic worksheet; the owner edits it before it is printed |
+| `outreach-kit.md` | the first message, the nudge, and the reply ladder; the Arabic is a draft |
 | `demo-script.md` | the three-minute demo, beat by beat |
 | `demo.md` | the demo workspace, its ids, and the recorded rehearsal |
 | `demo-reset.md` | the reset cycle: erase, re-register, prove the story, with timings |
