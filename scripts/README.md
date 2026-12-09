@@ -72,3 +72,21 @@ it suppresses the next crossing, so the same rule cannot fire twice in an hour. 
 accumulates one `Cold room` per rehearsal; the live demo should start from a reset (`erase-tenant.sh`) or
 from the run it is about to narrate.
 
+
+## `launch-funnel.sh` — the launch gate's database signals (P7 spec 06 S6)
+
+Owner's hand, dev rig only. Read-only: four `SELECT`s, no write.
+
+```bash
+bash scripts/launch-funnel.sh <demo-tenant-uuid>
+```
+
+- Runs `launch-funnel.sql` as the DB **owner** (`nabd`); through RLS the app role would count
+  one workspace and the funnel would look confident about it.
+- Four result sets: signups per ISO week (real / demo), activation and the 60-minute bar per
+  scope, first-alert latency (n, p50, p95, max), and the demo uuid's state (`unset` /
+  `found` / **stale** — the reset trap).
+- Counts only: it names `identity.tenants` and `alerting.alerts`, selects no email or name,
+  and that is asserted in `tests/Nabd.IsolationSuite/LaunchFunnelTests.cs`.
+- Intent and paying are not here: they come from the local outreach log
+  (`docs/launch/outreach-log.md`).

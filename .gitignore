@@ -9,6 +9,9 @@ CONTRIBUTING.md
 /spikes/
 # research whose only consumer is the gitignored P7/02 spec — kept local like plan/
 /docs/launch/landing-expansion-brief.md
+# P7 spec 06 S4: the live outreach log and ICP list hold real contacts — local only (D7)
+/docs/launch/outreach-log.local.md
+/docs/launch/outreach-icp.local.md
 
 # ===== .NET =====
 bin/
