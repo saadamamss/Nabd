@@ -104,5 +104,6 @@ sentences of each beat). Nothing here is published; it is a starting point for t
 
 Spoken text is **362 words** (`wc -w` over the beat column, 333; the final line, 29). At 150 words per
 minute that is **2:25**; at 130 wpm, **2:47** — enough to cover the ramp without filling the silent hold. The
-agent cannot read aloud, so this is a word-count estimate, not a timed read: **the owner reads it once with a
-stopwatch and replaces this paragraph with the real number.**
+agent cannot read aloud, so this is a word-count estimate, not a timed read. **The owner read it and accepted
+the pace on 2026-12-09** (*"the read time is good"*); if a stopwatch ever disagrees, the stopwatch wins and
+this paragraph carries its number.
