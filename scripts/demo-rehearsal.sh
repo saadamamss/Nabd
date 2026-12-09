@@ -12,8 +12,9 @@
 #   * no alert exists before t0+120 (the door's silence),
 #   * the alert opened on the FIRST reading at or after `violating_since + 60 s`
 #     — the invariant the engine promises. A 1 Hz feed can only fire on a sample,
-#     so the event-time delta is 0..~1 s by construction; it is printed, not used
-#     as a band (spec 05 F8: a ±1 s band measured the publisher's jitter),
+#     so the event-time delta is a grid artefact: a millisecond or so either side
+#     of the marker, up to one sample late. It is printed, not used as a band
+#     (spec 05 F8: a ±1 s band measured the publisher's jitter),
 #   * an email row for that alert lands within 60 s (status `sent`).
 #
 # t0 is the FIRST READING's own timestamp in the database, never the shell's clock
@@ -184,8 +185,9 @@ OPENED_DELTA=$(sql "select round(extract(epoch from (opened_at - to_timestamp($T
                       from alerting.alerts where id='$ALERT_ID'")
 
 # The invariant, not a band: the first reading at or after violating_since + 60 s.
-# A 1 Hz feed can only fire on a sample, so `opened_at - (t0+157)` is 0..~1 s by
-# construction; F8 records the 1 ms miss that made a ±1 s band red.
+# A 1 Hz feed can only fire on a sample, so `opened_at - (t0+157)` is a grid
+# artefact: −1 ms to +one sample (156.999 and 158.001 were both correct). F8
+# records the 1 ms miss that made a ±1 s band red.
 VIOLATING_SINCE=$(sql "select to_char(violating_since at time zone 'UTC','YYYY-MM-DD HH24:MI:SS.MS')
                          from rules.rule_eval_state where rule_id='$RULE_ID'")
 OPENED_AT_UTC=$(sql "select to_char(opened_at at time zone 'UTC','YYYY-MM-DD HH24:MI:SS.MS')
