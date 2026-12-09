@@ -60,10 +60,12 @@ bash scripts/export-tenant.sh <tenant-uuid> /path/dir  # writes into /path/dir
 
 Not destructive, but it does **write** into the demo tenant, which is why it is listed here. It creates a
 fresh asset and device, asserts the seeded rule is 2–8 °C over 60 s, feeds the `warmup-demo` profile for
-310 s, and checks three facts: no alert before t0+120 (the door's silence), an alert within ±1 s of
-t0+157, and an email row within 60 s. t0 comes from the first reading's own timestamp, not from the
-shell's clock before `dotnet run`. Exit 0 is green; 1 no alert; 2 usage, a failed login or a wrong alert
-shape; 3 no `sent` email row (the SMTP error is printed); 4 the template or seeded rule changed.
+310 s, and checks three facts: no alert before t0+120 (the door's silence), an alert that opened on the
+**first reading at or after 60 s of violation** (the engine's invariant; the event-time delta is printed,
+not used as a band — spec 05 F8), and an email row within 60 s. t0 comes from the first reading's own
+timestamp, not from the shell's clock before `dotnet run`. Exit 0 is green; 1 no alert or a mis-timed one
+(it did not open on the first eligible reading); 2 usage, a failed login or a wrong alert shape; 3 no
+`sent` email row (the SMTP error is printed); 4 the template or seeded rule changed.
 
 A **fresh asset every run is deliberate**: the seeded cooldown is 60 minutes, and a resolved alert inside
 it suppresses the next crossing, so the same rule cannot fire twice in an hour. The tenant therefore

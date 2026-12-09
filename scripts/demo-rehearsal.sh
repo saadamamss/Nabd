@@ -10,7 +10,10 @@
 # the three acceptance facts:
 #
 #   * no alert exists before t0+120 (the door's silence),
-#   * the alert's opened_at is within ±1 s of t0+157,
+#   * the alert opened on the FIRST reading at or after `violating_since + 60 s`
+#     — the invariant the engine promises. A 1 Hz feed can only fire on a sample,
+#     so the event-time delta is 0..~1 s by construction; it is printed, not used
+#     as a band (spec 05 F8: a ±1 s band measured the publisher's jitter),
 #   * an email row for that alert lands within 60 s (status `sent`).
 #
 # t0 is the FIRST READING's own timestamp in the database, never the shell's clock
@@ -19,7 +22,8 @@
 #
 # Exit codes (the spec's contract):
 #   0  green — every acceptance number held
-#   1  no alert before the simulator stopped (or the simulator did not stop cleanly)
+#   1  no alert before the simulator stopped, a mis-timed alert (it did not open on
+#      the first eligible reading), or the simulator did not stop cleanly
 #   2  usage, a credential failure, or an alert with the wrong type/severity/status
 #      (a usage error prints `usage:` and exits before any network call)
 #   3  no email row / the row is not `sent` (the failure names the SMTP error)
@@ -117,6 +121,7 @@ if [[ -z $RULE ]]; then
     echo "finding 4: no outside_range rule on 'temperature' — the mint's seed changed" >&2
     exit 4
 fi
+RULE_ID=$(jq -r '.ruleId' <<<"$RULE")
 if [[ $(jq -r '(.thresholdLow == 2) and (.thresholdHigh == 8) and (.durationSeconds == 60)' <<<"$RULE") != "true" ]]; then
     echo "finding 4: the seeded rule is not 2/8 °C over 60 s: $RULE" >&2
     exit 4
@@ -177,6 +182,23 @@ EARLY=$(sql "select count(*) from alerting.alerts
               where asset_id='$ASSET' and opened_at < to_timestamp($T0) + interval '120 seconds'")
 OPENED_DELTA=$(sql "select round(extract(epoch from (opened_at - to_timestamp($T0) - interval '157 seconds'))::numeric, 3)
                       from alerting.alerts where id='$ALERT_ID'")
+
+# The invariant, not a band: the first reading at or after violating_since + 60 s.
+# A 1 Hz feed can only fire on a sample, so `opened_at - (t0+157)` is 0..~1 s by
+# construction; F8 records the 1 ms miss that made a ±1 s band red.
+VIOLATING_SINCE=$(sql "select to_char(violating_since at time zone 'UTC','YYYY-MM-DD HH24:MI:SS.MS')
+                         from rules.rule_eval_state where rule_id='$RULE_ID'")
+OPENED_AT_UTC=$(sql "select to_char(opened_at at time zone 'UTC','YYYY-MM-DD HH24:MI:SS.MS')
+                       from alerting.alerts where id='$ALERT_ID'")
+if [[ -z $VIOLATING_SINCE ]]; then
+    echo "finding 1: rules.rule_eval_state has no violating_since for rule $RULE_ID" >&2
+    exit 1
+fi
+EXPECTED_FIRE=$(sql "select to_char(min(time) at time zone 'UTC','YYYY-MM-DD HH24:MI:SS.MS')
+                       from telemetry.readings
+                      where device_id='$DEVICE'
+                        and time >= (select violating_since from rules.rule_eval_state where rule_id='$RULE_ID')
+                                    + interval '60 seconds'")
 V_AT_60=$(sql "select round(value::numeric, 2) from telemetry.readings
                 where device_id='$DEVICE'
                 order by abs(extract(epoch from (time - to_timestamp($T0 + 60)))) limit 1")
@@ -208,9 +230,10 @@ printf '\n%-8s %-26s %-14s %-14s %s\n' "t (s)" "marker" "expected" "observed" "d
 printf '%-8s %-26s %-14s %-14s %s\n' "0" "first reading" "4.0 °C" "${V_FIRST} °C" "—"
 printf '%-8s %-26s %-14s %-14s %s\n' "60" "door beat" "9.5 °C" "${V_AT_60} °C" "—"
 printf '%-8s %-26s %-14s %-14s %s\n' "126" "peak reached" "12.0 °C" "${V_AT_126} °C" "—"
-printf '%-8s %-26s %-14s %-14s %s\n' "157" "alert opened" "t0+157" "t0+$(sql "select round((extract(epoch from opened_at) - $T0)::numeric, 3) from alerting.alerts where id='$ALERT_ID'")" "${OPENED_DELTA} s"
+printf '%-8s %-26s %-14s %-14s %s\n' "157" "alert opened" "first eligible" "t0+$(sql "select round((extract(epoch from opened_at) - $T0)::numeric, 3) from alerting.alerts where id='$ALERT_ID'")" "${OPENED_DELTA} s (info)"
 printf '%-8s %-26s %-14s %-14s %s\n' "≤217" "email row" "≤60 s after" "${EMAIL_GAP} s (${EMAIL_STATUS:-none})" "—"
 printf '\n'
+printf 'invariant: opened_at %s = first reading >= violating_since+60s %s\n' "$OPENED_AT_UTC" "${EXPECTED_FIRE:-none}"
 printf 'alert    %s  type=%s severity=%s status=%s\n' "$ALERT_ID" "$TYPE" "$SEVERITY" "$STATUS"
 printf 'alerts before t0+120: %s (must be 0)\n' "$EARLY"
 printf 'simulator: %s\n' "$(grep 'stopped after' "$SIMLOG")"
@@ -226,8 +249,8 @@ if [[ $TYPE != "threshold" || $SEVERITY != "warn" || $STATUS != "open" ]]; then
     echo "RED: alert shape is type=$TYPE severity=$SEVERITY status=$STATUS (want threshold/warn/open)" >&2
     VERDICT=2
 fi
-if awk -v d="$OPENED_DELTA" 'BEGIN { exit !(d < -1 || d > 1) }'; then
-    echo "RED: alert opened ${OPENED_DELTA}s from t0+157 (±1 s band)" >&2
+if [[ -z $EXPECTED_FIRE || $OPENED_AT_UTC != "$EXPECTED_FIRE" ]]; then
+    echo "RED: opened_at=$OPENED_AT_UTC but the first eligible reading was ${EXPECTED_FIRE:-none} (violating_since=$VIOLATING_SINCE + 60 s)" >&2
     VERDICT=1
 fi
 if [[ -z $EMAIL_ROW ]]; then
@@ -242,6 +265,6 @@ elif awk -v g="$EMAIL_GAP" 'BEGIN { exit !(g > 60) }'; then
 fi
 
 if [[ $VERDICT -eq 0 ]]; then
-    echo "GREEN: 0 alerts before t0+120 · alert t0+157 (delta ${OPENED_DELTA} s) · email ${EMAIL_GAP} s (sent)"
+    echo "GREEN: 0 alerts before t0+120 · alert on the first eligible reading (delta ${OPENED_DELTA} s) · email ${EMAIL_GAP} s (sent)"
 fi
 exit "$VERDICT"
