@@ -1,6 +1,7 @@
 # The demo workspace — ids, and the run that proved it
 
-**Created 2026-12-09 · branch `ferry-p7-spec05-demo-story` · the workspace is real and lives on the dev rig.**
+**Created 2026-12-09, reset the same day · branch `ferry-p7-spec05-demo-story` · the workspace is real and lives
+on the dev rig. The uuid below is the post-reset one; every reset creates a new tenant id (`docs/launch/demo-reset.md`).**
 
 The demo is not a seed: the workspace was created through the real signup door (`POST /api/v1/tenants`),
 the asset and device through the same doors a customer uses, and the readings published over MQTT like a
@@ -11,16 +12,16 @@ real device's.
 | what | value | notes |
 |---|---|---|
 | workspace | `Nabd demo` — slug `nabd-demo` | `is_active` is the kill switch |
-| tenant | `f90df3bc-4ef4-4037-890d-18db96b6a3af` | created 2026-12-09 |
+| tenant | `056dad35-9af1-4f5d-9cd9-9cfb358b0850` | created 2026-12-09 by the reset (`f90df3bc-…` was erased) |
 | admin | a real mailbox the owner controls | changed 2026-12-09 from `nabd-demo@nabd.test`, same user id — the password did not change. The address is deliberately not printed in this tracked (public) file |
-| asset (latest rehearsal) | `Cold room` — `94deb910-3d7b-4d5b-a8a2-dbb995c04f63` | location `Demo` |
-| device (latest rehearsal) | `demo-sensor` — `ad0ae595-110d-476b-bf5b-cb187cd51836` | token shown once at mint, never stored here |
-| alert (latest rehearsal) | `f58f023d-bef6-4e20-b06b-5288314ef5e1` | `threshold` / `warn` / `open` |
+| asset (latest rehearsal) | `Cold room` — `ea8fa557-d815-4566-befc-9e954992eb46` | location `Demo` |
+| device (latest rehearsal) | `demo-sensor` — `fa50163b-05d7-44b5-8888-014238ab6109` | token shown once at mint, never stored here |
+| alert (latest rehearsal) | `cdf00cea-e409-45e1-b350-b9120f7d7bfa` | `threshold` / `warn` / `open` |
 
-Three rehearsals have now run, and every one leaves its `Cold room` behind with its alert still `open` — the
-tenant currently holds **three assets and five open alerts** (`6bbba17b-…` carries two of them, `6fb455ad-…`
-two, `94deb910-…` one, because each rehearsal mints its own rule). **Run the reset (below) before a live
-demo**, or the presenter opens `/alerts` onto five cards instead of the one the narration describes.
+Before the reset this tenant held the leftovers of three rehearsals — **three `Cold room` assets and five
+open alerts** — because each run mints its own rule against the 60-minute cooldown. The recorded reset erased
+all of it, and the workspace now holds **one asset and one open alert**. **Run the reset before a live demo**
+any time more than one card is on the dashboard; the runbook is `docs/launch/demo-reset.md`.
 
 ## The recorded run — 2026-12-09
 
@@ -50,6 +51,11 @@ same facts: alert `t0+157.000`, email **2.55 s**, 0 alerts before t0+120.
 `t0+157.000`. The band was not widened. The mechanism is in the spec's **F8**: `opened_at` is the firing
 reading's own `time`, and a heartbeat of publish jitter can cost a whole second. The email half of that run
 held: `sent` **2.011 s** after the fire, one attempt, no error.
+
+**After the reset the rehearsal ran green on the new tenant:** the alert opened on the first eligible
+reading at `t0+156.999` — 1 ms *before* the nominal marker, the mirror of the 1 ms-late run above — and
+the email row said `sent` 2.02 s after the fire. The full cycle, with wall-clock timings, is in
+`docs/launch/demo-reset.md`.
 
 `t0` is the **first reading's own timestamp** (`min(time)` in `telemetry.readings` for that device), not
 the shell clock before `dotnet run` — build and MQTT connect would otherwise sit inside the ±1 s band.
@@ -96,6 +102,9 @@ dotnet run --project src/Tools/Nabd.Secrets -- email \
 
 ## Reset
 
-Not recorded yet — that is S3. The runbook is `docs/launch/demo-reset.md`, and it erases exactly the tenant
-uuid above with `bash scripts/erase-tenant.sh <uuid> [dry-run|execute]`, then re-registers the same slug,
-email and password. Never run the eraser against any other uuid.
+Recorded, not just described: `docs/launch/demo-reset.md` holds the six-step cycle and the run that proved it
+on 2026-12-09 (erase 1 s, re-register 1 s, rehearsal 314 s, **total 5:48**). It erases exactly the tenant uuid
+above with `bash scripts/erase-tenant.sh <uuid> [dry-run|execute]`, then re-registers the same slug, email and
+password. Two facts that doc exists to record: the eraser **refuses** a second run, so "dry-run again to see
+zeros" is not the proof (independent counts are); and each reset produces a **new uuid**, which must be
+written back into this table.
