@@ -8,6 +8,7 @@
 | `demo-script.md` | the three-minute demo, beat by beat |
 | `demo.md` | the demo workspace, its ids, and the recorded rehearsal |
 | `demo-reset.md` | the reset cycle: erase, re-register, prove the story, with timings |
+| `demo-environment.md` | **blocked**: the public demo's eight open decisions, nothing built |
 
 **PDF:** open the Markdown in a browser or Markdown viewer and print to PDF — A4, 18 mm margins, 11 pt (or
 90% scale), no headers or footers, background graphics off. The repository has no PDF tooling, and a designed
