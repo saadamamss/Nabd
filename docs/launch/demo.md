@@ -58,9 +58,10 @@ the email row said `sent` 2.02 s after the fire. The full cycle, with wall-clock
 `docs/launch/demo-reset.md`.
 
 `t0` is the **first reading's own timestamp** (`min(time)` in `telemetry.readings` for that device), not
-the shell clock before `dotnet run` — build and MQTT connect would otherwise sit inside the ±1 s band.
-`opened_at` is the firing reading's event time, which is why the delta is exactly 0.000 s; the *visible*
-latency (poll interval + API round trip) is separate and was measured at **+0.474 s** on 2026-11-21
+the shell clock before `dotnet run` — build and MQTT connect would otherwise sit in the measured window.
+`opened_at` is the firing reading's event time, so the delta is grid-relative, not path latency: `0.000 s`
+on this run, `+1.001 s` and `−0.001 s` on the two runs that landed a sample either side of the marker, all
+three correct because the engine fired on the first eligible reading (F8). The *visible* latency (poll interval + API round trip) is separate and was measured at **+0.474 s** on 2026-11-21
 (`docs/perf/2026-11-22-p4-warmup-demo.md`).
 
 ## Run it again
