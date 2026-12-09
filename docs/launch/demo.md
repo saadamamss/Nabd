@@ -88,7 +88,8 @@ with the SMTP account in `.env` (secret sealed by `Nabd.Secrets`, never printed)
 `sent`, which is the SMTP server **accepting** the message. Until 2026-12-09 the admin's address was
 `nabd-demo@nabd.test`, which has no MX record — the row was green and the mail bounced. The address is now a
 real mailbox, and the ledger reads `sent`; **the inbox is the only proof of delivery**, and only its owner can
-look there. The script cannot check it and does not claim to.
+look there. The script cannot check it and does not claim to. On 2026-12-09 the owner confirmed that one such
+message reached the mailbox — one message, one day: a confirmation, not a delivery guarantee.
 
 **No migration seeds that row and the app has no write grant on it**, so a rebuilt rig (or any second
 machine) must write it again or S2 exits 3. The command, run once from the repository root — the password
