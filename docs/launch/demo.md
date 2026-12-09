@@ -74,6 +74,17 @@ with the SMTP account in `.env` (secret sealed by `Nabd.Secrets`, never printed)
 reaches a mailbox. Before the demo is narrated to anyone, the workspace admin's address must be a mailbox
 the owner controls; the script will then prove delivery the same way.
 
+**No migration seeds that row and the app has no write grant on it**, so a rebuilt rig (or any second
+machine) must write it again or S2 exits 3. The command, run once from the repository root — the password
+comes from `NABD_SMTP_PASS` in the environment, never from argv:
+
+```bash
+set -a; source .env; set +a
+dotnet run --project src/Tools/Nabd.Secrets -- email \
+  --host "$NABD_SMTP_HOST" --port "$NABD_SMTP_PORT" \
+  --user "$NABD_SMTP_USER" --from "$NABD_SMTP_FROM"
+```
+
 ## Reset
 
 Not recorded yet — that is S3. The runbook is `docs/launch/demo-reset.md`, and it erases exactly the tenant

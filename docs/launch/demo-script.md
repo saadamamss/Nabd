@@ -24,7 +24,7 @@ Say the numbers exactly as written; each one is sourced at the bottom of this fi
 | 60 | a six-second spike: the reading jumps to 9.5 °C, **above** the 8 °C limit | switch to `/alerts` | "Now someone opens the door. Nine and a half degrees — above our limit. Watch the alerts page. Nothing. No alert, no email, no badge. The rule is not 'above eight'. It is 'above eight for sixty continuous seconds'. A door that stands open for a few seconds is not an incident, and a product that treats it as one gets switched off in the first week." |
 | 66 | nothing changes | stay on `/alerts` | "The door closes — but the reading doesn't come back down. The compressor has failed, and it is going to keep climbing. This is what the first minute was for: not a spike, a trend." |
 | 96–97 | the reading passes 8 °C | stay on `/alerts` | "It has just passed eight again, and still nothing fires. You can't see this part on this screen, and that is the point: crossing a line is not the event. Staying across it is." |
-| 157 | the alert appears in the list, live; the dashboard card turns **Warning** with an **open alert** button | point at the new row | "Two and a half minutes in, it is still above eight, so now we alert. One alert for the episode, not one per reading. If it crosses again within the hour, the rule stays quiet and logs it instead of paging you twice for the same fridge." |
+| 157 | the alert appears in the list, live; on `/overview` the card now reads **Warning** with an **open alert** button | point at the new row; switch to `/overview` to show the card | "Two and a half minutes in, it is still above eight, so now we alert. One alert for the episode, not one per reading. If it crosses again within the hour, the rule stays quiet and logs it instead of paging you twice for the same fridge." |
 | ~161 | the inbox: "Temperature above limit" | open the email | "And it is already in your inbox — twelve degrees, which sensor, and when it started. If nobody is sitting in front of this dashboard, the mail is the alarm." |
 | 157–300 | the reading holds at 12 °C | nothing | "It stays at twelve until someone fixes the fridge or acknowledges the alert. The alert, the email and the readings are one record of the same episode." |
 
@@ -33,8 +33,8 @@ Say the numbers exactly as written; each one is sourced at the bottom of this fi
 "Afterwards, the history shows the whole episode: the door spike, the flat minute, the climb, the hold.
 The alert and the reading are on the same record."
 
-Then either acknowledge the alert from `/alerts/:alertId`, or say: "and when the fridge comes back down,
-the alert resolves itself" — and stop the simulator.
+Then acknowledge the alert from `/alerts/:alertId`, or leave it for the reset — this profile ends at 12 °C,
+so it does not resolve by itself — and stop the simulator.
 
 ---
 
@@ -55,6 +55,10 @@ threshold is on the same row: 2 to 8 °C.
 
 - The demo workspace exists and the rehearsal has passed on today's build (`docs/launch/demo.md` has the
   ids; `scripts/demo-rehearsal.sh` re-runs it).
+- The workspace shows **one** `Cold room` card. Each rehearsal adds one (the 60-minute cooldown makes a fresh
+  asset necessary), so if the dashboard shows more than one, run the reset before narrating.
+- The email channel is configured. On a fresh rig `notifications.channel_config` is empty and every email is
+  `failed: email channel is not configured`; the one command that fixes it is in `docs/launch/demo.md`.
 - The reading is fed by the simulator, not hardware. Say so if asked — it is a simulated device sending
   readings through the same door a real one uses.
 - Do not add a second user to the workspace, and do not enter a viewer's email anywhere: the mailbox is
@@ -98,7 +102,7 @@ sentences of each beat). Nothing here is published; it is a starting point for t
 
 ## Duration
 
-Spoken text is **371 words** (`wc -w` over the beat column, 333; the closing line, 27; the resolve line,
-11). At 150 words per minute that is **2:28**; at 130 wpm, 2:51 — enough to cover the ramp without
-filling the silent hold. The agent cannot read aloud, so this is a word-count estimate, not a timed
-read: **the owner reads it once with a stopwatch and replaces this paragraph with the real number.**
+Spoken text is **362 words** (`wc -w` over the beat column, 333; the final line, 29). At 150 words per
+minute that is **2:25**; at 130 wpm, **2:47** — enough to cover the ramp without filling the silent hold. The
+agent cannot read aloud, so this is a word-count estimate, not a timed read: **the owner reads it once with a
+stopwatch and replaces this paragraph with the real number.**
