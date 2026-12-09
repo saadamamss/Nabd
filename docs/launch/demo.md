@@ -12,13 +12,15 @@ real device's.
 |---|---|---|
 | workspace | `Nabd demo` — slug `nabd-demo` | `is_active` is the kill switch |
 | tenant | `f90df3bc-4ef4-4037-890d-18db96b6a3af` | created 2026-12-09 |
-| admin | `nabd-demo@nabd.test` | **does not receive mail** — see below |
-| asset (latest rehearsal) | `Cold room` — `6fb455ad-21c3-42ca-940c-64223294c090` | location `Demo` |
-| device (latest rehearsal) | `demo-sensor` — `e8333eff-d676-491c-94e5-e8a9d23406f6` | token shown once at mint, never stored here |
-| alert (latest rehearsal) | `4c9a9185-9324-4619-a3f7-8554974386ca` | `threshold` / `warn` / `open` |
+| admin | a real mailbox the owner controls | changed 2026-12-09 from `nabd-demo@nabd.test`, same user id — the password did not change. The address is deliberately not printed in this tracked (public) file |
+| asset (latest rehearsal) | `Cold room` — `94deb910-3d7b-4d5b-a8a2-dbb995c04f63` | location `Demo` |
+| device (latest rehearsal) | `demo-sensor` — `ad0ae595-110d-476b-bf5b-cb187cd51836` | token shown once at mint, never stored here |
+| alert (latest rehearsal) | `f58f023d-bef6-4e20-b06b-5288314ef5e1` | `threshold` / `warn` / `open` |
 
-A rehearsal that ran before this record left a second `Cold room` (`6bbba17b-88d7-4911-be53-37069dd6e7e6`)
-open on the dashboard. **Run the reset (below) before a live demo**, or the presenter sees two cards.
+Three rehearsals have now run, and every one leaves its `Cold room` behind with its alert still `open` — the
+tenant currently holds **three assets and five open alerts** (`6bbba17b-…` carries two of them, `6fb455ad-…`
+two, `94deb910-…` one, because each rehearsal mints its own rule). **Run the reset (below) before a live
+demo**, or the presenter opens `/alerts` onto five cards instead of the one the narration describes.
 
 ## The recorded run — 2026-12-09
 
@@ -43,6 +45,12 @@ GREEN: 0 alerts before t0+120 · alert t0+157 (delta 0.000 s) · email 1.93 s (s
 An earlier run of the same script the same day (before one cosmetic fix to the summary line) measured the
 same facts: alert `t0+157.000`, email **2.55 s**, 0 alerts before t0+120.
 
+**A third run (2026-12-09, the real mailbox) was red on the timing band and is kept as a finding:** the alert fired at
+`t0+158.001` — one sample late, because `seq 158`'s timestamp landed **1 ms** short of the required
+`t0+157.000`. The band was not widened. The mechanism is in the spec's **F8**: `opened_at` is the firing
+reading's own `time`, and a heartbeat of publish jitter can cost a whole second. The email half of that run
+held: `sent` **2.011 s** after the fire, one attempt, no error.
+
 `t0` is the **first reading's own timestamp** (`min(time)` in `telemetry.readings` for that device), not
 the shell clock before `dotnet run` — build and MQTT connect would otherwise sit inside the ±1 s band.
 `opened_at` is the firing reading's event time, which is why the delta is exactly 0.000 s; the *visible*
@@ -55,7 +63,7 @@ latency (poll interval + API round trip) is separate and was measured at **+0.47
 set -a; source .env; set +a
 dotnet run --project src/Hosts/Nabd.ProcessingHost     # terminal A
 dotnet run --project src/Hosts/Nabd.ApiHost           # terminal B
-./scripts/demo-rehearsal.sh --email nabd-demo@nabd.test --password <typed>
+./scripts/demo-rehearsal.sh --email '<demo mailbox>' --password <typed>
 ```
 
 It needs the two hosts up (the rules engine, the consumer, the notifier). Exit 0 is green; the codes are
@@ -70,9 +78,10 @@ twice within the hour. Each rehearsal therefore adds one `Cold room` to the work
 `notifications.channel_config` was empty on this rig until 2026-12-09; every email in
 `alerting.notification_log` before that was `failed: email channel is not configured`. It is now configured
 with the SMTP account in `.env` (secret sealed by `Nabd.Secrets`, never printed). The rehearsal's row says
-`sent`, which is the SMTP server **accepting** the message — but `nabd.test` has no MX record, so nothing
-reaches a mailbox. Before the demo is narrated to anyone, the workspace admin's address must be a mailbox
-the owner controls; the script will then prove delivery the same way.
+`sent`, which is the SMTP server **accepting** the message. Until 2026-12-09 the admin's address was
+`nabd-demo@nabd.test`, which has no MX record — the row was green and the mail bounced. The address is now a
+real mailbox, and the ledger reads `sent`; **the inbox is the only proof of delivery**, and only its owner can
+look there. The script cannot check it and does not claim to.
 
 **No migration seeds that row and the app has no write grant on it**, so a rebuilt rig (or any second
 machine) must write it again or S2 exits 3. The command, run once from the repository root — the password
